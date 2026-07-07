@@ -40,7 +40,7 @@ const WEEKDAY_CARD_COLORS = [
 ];
 
 const TIMETABLE_GRID_STYLE = {
-  gridTemplateColumns: '125px repeat(7, 112px)'
+  gridTemplateColumns: '118px repeat(7, 105px)'
 };
 
 export default function WeeklyPlan({
@@ -479,12 +479,12 @@ export default function WeeklyPlan({
       </div>
 
       {/* Main Grid: Days of current week and Sidebar */}
-      <div className="space-y-5" id="weekly-plan-main-columns">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,909px)_minmax(280px,1fr)] gap-5 items-start" id="weekly-plan-main-columns">
         
         {/* Weekly Timetable */}
-        <div className="space-y-4">
+        <div className="space-y-4 min-w-0">
           <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs overflow-x-auto" id="timetable-scroller">
-          <div className="min-w-[993px]" id="timetable-grid-wrapper">
+          <div className="min-w-[909px]" id="timetable-grid-wrapper">
             {/* Header row: Time Slots label + Weekdays */}
             <div className="grid gap-2 mb-4" style={TIMETABLE_GRID_STYLE}>
               {/* Column 1 header: Time Slots Control */}
@@ -871,7 +871,7 @@ export default function WeeklyPlan({
         </div>
 
         {/* Sidebar - Tasks & Habits Synced on Option A */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5" id="weekly-sidebar">
+        <div className="space-y-5 min-w-0" id="weekly-sidebar">
           
           {/* Section 1: Weekly Objectives (本周目标) */}
           <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-4">
