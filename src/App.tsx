@@ -42,6 +42,7 @@ import ConfirmModal from './components/ConfirmModal';
 // Keys for LocalStorage backup
 const LOCAL_STORAGE_KEY = 'integration_planner_app_data_v1';
 const AUTH_TOKEN_KEY = 'integration_planner_auth_token_v1';
+const APP_SHELL_CLASS = 'w-full max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10';
 
 // Initial empty planner data for new users and data reset.
 const getInitialSeedData = (): AppPlannerData => {
@@ -788,7 +789,7 @@ export default function App() {
 
       {/* Main Beautiful Header Navigation bar */}
       <header className="bg-slate-900 text-white relative shadow-lg" id="app-nav-header">
-        <div className="max-w-7xl mx-auto px-4 md:px-8 py-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className={`${APP_SHELL_CLASS} py-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between`}>
           
           {/* Logo Brand / Human Labels */}
           <div className="flex items-center gap-3">
@@ -889,7 +890,7 @@ export default function App() {
         </div>
 
         {/* Tab Row Design */}
-        <div className="max-w-7xl mx-auto px-4 md:px-8 bg-slate-900" id="tabs-navigation-container">
+        <div className={`${APP_SHELL_CLASS} bg-slate-900`} id="tabs-navigation-container">
           <div className="flex border-t border-slate-800/80 gap-1 pt-1 overflow-x-auto">
             
             {/* tab 1: Annual */}
@@ -982,7 +983,7 @@ export default function App() {
       </header>
 
       {/* Main Sub-Body Content Grid Panel */}
-      <main className="max-w-7xl mx-auto px-4 md:px-8 mt-8">
+      <main className={`${APP_SHELL_CLASS} mt-8`}>
         {activeTab === 'annual' && (
           <AnnualPlan
             annualGoals={plannerData.annualGoals}
