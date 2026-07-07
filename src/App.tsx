@@ -42,7 +42,7 @@ import ConfirmModal from './components/ConfirmModal';
 // Keys for LocalStorage backup
 const LOCAL_STORAGE_KEY = 'integration_planner_app_data_v1';
 const AUTH_TOKEN_KEY = 'integration_planner_auth_token_v1';
-const APP_SHELL_CLASS = 'w-full max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10';
+const APP_SHELL_CLASS = 'w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10';
 
 // Initial empty planner data for new users and data reset.
 const getInitialSeedData = (): AppPlannerData => {

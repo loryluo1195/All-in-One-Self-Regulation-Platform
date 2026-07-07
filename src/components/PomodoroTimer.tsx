@@ -359,7 +359,7 @@ export default function PomodoroTimer({
   }).length;
 
   return (
-    <div className="space-y-6 max-w-xl mx-auto" id="pomodoro-focus-panel">
+    <div className="space-y-6 w-full" id="pomodoro-focus-panel">
       
       {/* Top Banner Bar - Header with visual identity from Image 3 */}
       <div className="bg-gradient-to-r from-teal-700 to-emerald-800 text-white p-6 rounded-3xl shadow-lg relative overflow-hidden flex items-center justify-between">
@@ -386,8 +386,9 @@ export default function PomodoroTimer({
         </div>
       </div>
 
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_420px] gap-6 items-start" id="pomodoro-content-grid">
       {/* Select focus event with dropdown */}
-      <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-xs relative" id="event-selector-card">
+      <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-xs relative xl:order-2" id="event-selector-card">
         <div className="space-y-1">
           <label className="text-[10px] font-bold text-slate-400 block tracking-wider uppercase">当前专注关联事件</label>
           <button
@@ -442,7 +443,7 @@ export default function PomodoroTimer({
       </div>
 
       {/* Main Beautiful Clock Panel with Dial Ticks */}
-      <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-xs flex flex-col items-center relative" id="pomodoro-clock-dial-panel">
+      <div className="bg-white p-8 xl:p-10 rounded-3xl border border-slate-100 shadow-xs flex flex-col items-center justify-center relative min-h-[720px] xl:order-1 xl:row-span-3" id="pomodoro-clock-dial-panel">
         
         {/* Preset selections */}
         <div className="flex gap-1 bg-slate-100 p-1 rounded-2xl mb-8 w-fit z-10 relative">
@@ -619,7 +620,7 @@ export default function PomodoroTimer({
 
       {/* 2-Minute explanation Banner from Image 3 */}
       {showTipBanner && (
-        <div className="bg-gradient-to-br from-indigo-500/5 to-sky-500/10 border border-indigo-100 p-4 rounded-3xl relative flex items-start gap-3 shadow-2xs">
+        <div className="bg-gradient-to-br from-indigo-500/5 to-sky-500/10 border border-indigo-100 p-4 rounded-3xl relative flex items-start gap-3 shadow-2xs xl:order-3">
           <button
             onClick={() => setShowTipBanner(false)}
             className="absolute top-3.5 right-3.5 text-slate-400 hover:text-slate-600 font-bold text-xs cursor-pointer p-0.5"
@@ -645,7 +646,7 @@ export default function PomodoroTimer({
       )}
 
       {/* Bottom Footer Stats Bar with swappable links */}
-      <div className="bg-slate-900 text-slate-400 p-4 rounded-2xl border border-slate-800 flex items-center justify-between text-xs font-mono">
+      <div className="bg-slate-900 text-slate-400 p-4 rounded-2xl border border-slate-800 flex items-center justify-between text-xs font-mono xl:order-4">
         <div className="flex items-center gap-1.5">
           <Award className="w-4 h-4 text-amber-500 fill-amber-500/10" />
           <span>今日累计收获：<b className="text-white text-sm">{todayPomodoroCount}</b> 个番茄</span>
@@ -657,6 +658,7 @@ export default function PomodoroTimer({
           <span>📊 进入数据统计复盘</span>
           <ChevronRight className="w-3 h-3" />
         </button>
+      </div>
       </div>
 
       {/* Help Modal */}
