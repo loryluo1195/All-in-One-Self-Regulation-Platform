@@ -434,7 +434,7 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
       </div>
 
       {/* 12-Month Bento Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" id="annual-month-grid">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6" id="annual-month-grid">
         {Array.from({ length: 12 }).map((_, index) => {
           const monthNum = index + 1;
           const goalText = annualGoals[monthNum] || '';
@@ -455,56 +455,56 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
           return (
             <div
               key={monthNum}
-              className={`p-5 rounded-2xl border border-slate-100 border-l-4 shadow-xs transition-with-ring duration-300 hover:shadow-md hover:scale-[1.01] flex flex-col justify-between min-h-[254px] group bg-white ${customColorClass} ${
+              className={`p-7 rounded-2xl border border-slate-100 border-l-4 shadow-xs transition-with-ring duration-300 hover:shadow-md hover:scale-[1.01] flex flex-col justify-between min-h-[340px] group bg-white ${customColorClass} ${
                 isTargetAndHighlighted ? 'ring-4 ring-indigo-500/30 scale-[1.03] border-indigo-500 z-10' : ''
               }`}
               id={`annual-month-card-${monthNum}`}
             >
-              <div className="space-y-3 flex-1 flex flex-col">
+              <div className="space-y-5 flex-1 flex flex-col">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-medium text-slate-400">{String(monthNum).padStart(2, '0')}</span>
-                    <span className="text-sm font-sans font-bold text-slate-700">{MONTH_NAMES_CN[index]}</span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-mono font-medium text-slate-400">{String(monthNum).padStart(2, '0')}</span>
+                    <span className="text-xl font-sans font-bold text-slate-700">{MONTH_NAMES_CN[index]}</span>
                   </div>
 
                   {/* Star indicator element to easily toggle Milestone representation */}
                   <button
                     onClick={() => toggleMilestone(monthNum)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-sans font-medium transition-all duration-200 cursor-pointer ${
+                    className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm font-sans font-medium transition-all duration-200 cursor-pointer ${
                       isMilestone
                         ? 'bg-indigo-600 text-white shadow-xs scale-102 hover:bg-indigo-700'
                         : 'bg-slate-50 text-slate-400 hover:bg-slate-100/80 hover:text-slate-600'
                     }`}
                     title={isMilestone ? "点此移出备考时间轴" : "点此在备考时间轴上标注为此月里程碑"}
                   >
-                    <Star className={`w-3.5 h-3.5 ${isMilestone ? 'fill-white text-indigo-100' : 'text-slate-400'}`} />
+                    <Star className={`w-4 h-4 ${isMilestone ? 'fill-white text-indigo-100' : 'text-slate-400'}`} />
                     <span>{isMilestone ? '里程碑' : '设为节点'}</span>
                   </button>
                 </div>
                 
                 {/* Visual block split: Title & Detailed Description */}
-                <div className="flex-1 flex flex-col justify-between space-y-2.5">
-                  <div className="space-y-1">
-                    <label htmlFor={`annual-month-title-${monthNum}`} className="block text-[10px] font-sans font-bold text-slate-400 uppercase tracking-wider">
+                <div className="flex-1 flex flex-col justify-between space-y-4">
+                  <div className="space-y-2">
+                    <label htmlFor={`annual-month-title-${monthNum}`} className="block text-sm font-sans font-bold text-slate-400 uppercase tracking-wider">
                       任务标题
                     </label>
                     <input
                       type="text"
                       id={`annual-month-title-${monthNum}`}
-                      className="w-full bg-slate-50/60 hover:bg-white focus:bg-white text-xs text-slate-800 placeholder-slate-400 font-bold rounded-lg px-2.5 py-1.5 border border-slate-100 focus:border-indigo-100 focus:ring-1 focus:ring-indigo-100 focus:outline-hidden transition-all duration-200"
+                      className="w-full bg-slate-50/60 hover:bg-white focus:bg-white text-base text-slate-800 placeholder-slate-400 font-bold rounded-xl px-4 py-3 border border-slate-100 focus:border-indigo-100 focus:ring-1 focus:ring-indigo-100 focus:outline-hidden transition-all duration-200"
                       placeholder="例如：第一轮全面复习"
                       value={parsedGoal.title}
                       onChange={(e) => handleUpdateTitle(e.target.value)}
                     />
                   </div>
 
-                  <div className="space-y-1 flex-1 flex flex-col">
-                    <label htmlFor={`annual-month-desc-${monthNum}`} className="block text-[10px] font-sans font-bold text-slate-400 uppercase tracking-wider">
+                  <div className="space-y-2 flex-1 flex flex-col">
+                    <label htmlFor={`annual-month-desc-${monthNum}`} className="block text-sm font-sans font-bold text-slate-400 uppercase tracking-wider">
                       详细任务说明
                     </label>
                     <textarea
                       id={`annual-month-desc-${monthNum}`}
-                      className="w-full flex-1 min-h-[64px] bg-slate-50/60 hover:bg-white focus:bg-white text-[11px] text-slate-600 placeholder-slate-450 rounded-lg p-2.5 border border-slate-100 focus:border-indigo-100 focus:ring-1 focus:ring-indigo-100 focus:outline-hidden transition-all duration-200 resize-none leading-relaxed font-medium"
+                      className="w-full flex-1 min-h-[112px] bg-slate-50/60 hover:bg-white focus:bg-white text-base text-slate-600 placeholder-slate-450 rounded-xl p-4 border border-slate-100 focus:border-indigo-100 focus:ring-1 focus:ring-indigo-100 focus:outline-hidden transition-all duration-200 resize-none leading-relaxed font-medium"
                       placeholder="写下该月份具体的考试科目、习题通关等大目标..."
                       value={parsedGoal.description}
                       onChange={(e) => handleUpdateDesc(e.target.value)}
@@ -513,15 +513,15 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
                 </div>
               </div>
 
-              <div className="flex items-center justify-end pt-2 border-t border-dashed border-slate-100 mt-2">
+              <div className="flex items-center justify-end pt-4 border-t border-dashed border-slate-100 mt-4">
                 <button
                   onClick={() => onNavigateToMonth(monthNum)}
-                  className="inline-flex items-center gap-1 text-xs text-indigo-500 font-medium hover:text-indigo-600 transition-colors cursor-pointer group-hover:translate-x-0.5 transform duration-200"
+                  className="inline-flex items-center gap-1.5 text-base text-indigo-500 font-medium hover:text-indigo-600 transition-colors cursor-pointer group-hover:translate-x-0.5 transform duration-200"
                   title={`点击展开编辑${monthNum}月精细计划`}
                   id={`annual-month-go-${monthNum}`}
                 >
                   月计划明细
-                  <ArrowRight className="w-3 h-3" />
+                  <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
