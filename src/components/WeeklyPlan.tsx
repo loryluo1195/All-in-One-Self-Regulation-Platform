@@ -537,7 +537,7 @@ export default function WeeklyPlan({
                       onDragLeave={handleDragLeave}
                       onDrop={(e) => handleDrop(e, slot.id)}
                       onDragEnd={handleDragEnd}
-                      className={`p-2.5 rounded-xl border border-dashed transition-all flex flex-col justify-between items-center text-center relative group select-none ${
+                      className={`p-2.5 rounded-xl border border-dashed transition-all flex flex-col items-center text-center relative group select-none ${
                         isDragged
                           ? 'opacity-30 border-indigo-300 bg-indigo-50/20 scale-95'
                           : isDragOver
@@ -550,9 +550,13 @@ export default function WeeklyPlan({
                       {/* Drag handle */}
                       <GripVertical className="opacity-0 group-hover:opacity-60 text-slate-400 w-3.5 h-3.5 absolute left-1 px-0.5 top-1/2 -translate-y-1/2 transition-opacity select-none duration-200 pointer-events-none" />
 
-                      <div className="text-xs font-mono font-bold text-slate-600 pl-2 pr-1">{slot.timeRange}</div>
-                      <div className="text-[10px] text-slate-400 line-clamp-1 leading-relaxed max-w-full px-1 pl-2" title={slot.defaultText}>
-                        {slot.defaultText}
+                      <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-1 px-5">
+                        <div className="text-base font-mono font-bold text-slate-700 whitespace-nowrap">{slot.timeRange}</div>
+                        {slot.defaultText && (
+                          <div className="text-[10px] text-slate-400 line-clamp-1 leading-relaxed max-w-full" title={slot.defaultText}>
+                            {slot.defaultText}
+                          </div>
+                        )}
                       </div>
                       
                       {/* Habit Association Select & Delete Button Row */}
@@ -630,16 +634,16 @@ export default function WeeklyPlan({
                         <div
                           key={firstSlot.id}
                           onClick={() => handleCellClick(dIdx, firstSlot.id)}
-                          className={`p-3 rounded-xl border border-t-[3px] shadow-2xs group cursor-pointer relative flex flex-col justify-between transition-all duration-200 hover:shadow-xs hover:scale-[1.01] ${WEEKDAY_CARD_COLORS[dIdx]} ${borderStyle}`}
-                          style={{ minHeight: `${heightPx}px` }}
+                          className={`p-3 rounded-xl border border-t-[3px] shadow-2xs group cursor-pointer relative flex flex-col transition-all duration-200 hover:shadow-xs hover:scale-[1.01] ${WEEKDAY_CARD_COLORS[dIdx]} ${borderStyle}`}
+                          style={{ height: `${heightPx}px` }}
                           id={`cell-${dIdx}-${firstSlot.id}`}
                         >
                           {/* Inner cell header: standard default duration range + checkbox status switcher */}
-                          <div className="flex items-center justify-between text-[10px] font-mono font-semibold text-slate-400 select-none pb-1.5">
-                            <span className="flex items-center gap-1 flex-wrap">
-                              <span>{combinedTimeRange}</span>
+                          <div className="flex items-center justify-between gap-2 text-[10px] font-mono font-semibold text-slate-400 select-none pb-1.5 shrink-0">
+                            <span className="flex items-center gap-1 min-w-0 flex-1 overflow-hidden">
+                              <span className="whitespace-nowrap truncate">{combinedTimeRange}</span>
                               {N > 1 && (
-                                <span className="bg-indigo-50 text-indigo-600 text-[9px] px-1.5 py-0.5 rounded-md font-sans font-medium scale-90 origin-left border border-indigo-100/50">
+                                <span className="bg-indigo-50 text-indigo-600 text-[9px] px-1.5 py-0.5 rounded-md font-sans font-medium border border-indigo-100/50 shrink-0">
                                   已合并 {N} 栏
                                 </span>
                               )}
@@ -677,7 +681,7 @@ export default function WeeklyPlan({
                           </div>
 
                           {/* Task text area */}
-                          <div className="flex-1 overflow-hidden flex flex-col justify-center">
+                          <div className={`flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 flex flex-col ${block.text ? 'justify-start' : 'justify-center'}`}>
                             {isEditing ? (
                               <textarea
                                 value={editCellText}
@@ -695,7 +699,7 @@ export default function WeeklyPlan({
                               />
                             ) : (
                               <>
-                                <p className={`text-xs font-sans font-normal leading-normal whitespace-pre-wrap break-all ${textStyle}`}>
+                                <p className={`text-xs font-sans font-normal leading-normal whitespace-pre-wrap break-all ${block.text ? '' : 'text-center'} ${textStyle}`}>
                                   {block.text || <span className="text-slate-300 italic">空闲安排 / 备考</span>}
                                 </p>
                                 {associatedHabit && (

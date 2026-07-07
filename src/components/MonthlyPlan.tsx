@@ -71,6 +71,7 @@ interface MonthlyPlanProps {
   annualGoal: string;
   onUpdateHabits: (habits: HabitItem[]) => void;
   onToggleCheck: (habitId: string, dayNum: number) => void;
+  onResetChecks: () => void;
   onUpdateSummary: (summary: string) => void;
   onChangeMonth: (year: number, month: number) => void;
   year: number;
@@ -81,6 +82,7 @@ export default function MonthlyPlan({
   annualGoal,
   onUpdateHabits,
   onToggleCheck,
+  onResetChecks,
   onUpdateSummary,
   onChangeMonth,
   year
@@ -138,15 +140,7 @@ export default function MonthlyPlan({
   };
 
   const executeResetChecks = () => {
-    // We toggle checks through the parent
-    monthPlan.habits.forEach(h => {
-      for (let d = 1; d <= daysInMonth; d++) {
-        const key = `${h.id}-day-${d}`;
-        if (monthPlan.checks[key]) {
-          onToggleCheck(h.id, d);
-        }
-      }
-    });
+    onResetChecks();
   };
 
   const handleAddHabit = () => {
@@ -436,24 +430,33 @@ export default function MonthlyPlan({
                     {daysArray.map(day => {
                       const checkKey = `${habit.id}-day-${day}`;
                       const isChecked = !!monthPlan.checks[checkKey];
+                      const hasHabitName = habit.name.trim().length > 0;
                       const { isWeekend } = getWeekdayInfo(day);
                       const holidayName = getChineseHoliday(year, monthPlan.month, day);
 
                       return (
                         <td
                           key={day}
-                          onClick={() => onToggleCheck(habit.id, day)}
-                          className={`p-1 text-center cursor-pointer select-none border-l border-slate-100/50 hover:bg-slate-100/60 transition-all ${
-                            holidayName
-                              ? 'bg-rose-50/30 hover:bg-rose-100/40'
-                              : isWeekend
-                                ? 'bg-orange-50/5 hover:bg-orange-100/10'
-                                : 'hover:bg-slate-50'
+                          onClick={() => {
+                            if (hasHabitName) {
+                              onToggleCheck(habit.id, day);
+                            }
+                          }}
+                          className={`p-1 text-center select-none border-l border-slate-100/50 transition-all ${
+                            hasHabitName
+                              ? `cursor-pointer hover:bg-slate-100/60 ${
+                                  holidayName
+                                    ? 'bg-rose-50/30 hover:bg-rose-100/40'
+                                    : isWeekend
+                                      ? 'bg-orange-50/5 hover:bg-orange-100/10'
+                                      : 'hover:bg-slate-50'
+                                }`
+                              : 'cursor-not-allowed bg-slate-50/70 text-slate-300'
                           }`}
-                          title={holidayName ? `${holidayName}假期` : undefined}
+                          title={hasHabitName ? (holidayName ? `${holidayName}假期` : undefined) : '请先填写自定义习惯内容'}
                         >
                           <div className="flex items-center justify-center h-6 w-full">
-                            {isChecked ? (
+                            {hasHabitName && isChecked ? (
                               <div className="bg-emerald-500 text-white rounded-md p-0.5 flex items-center justify-center w-5 h-5 shadow-xs scale-102 transition-transform">
                                 <Check className="w-3.5 h-3.5" strokeWidth={3} />
                               </div>

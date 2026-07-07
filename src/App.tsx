@@ -409,6 +409,10 @@ export default function App() {
     handleUpdateActiveMonthPlan({ checks: updatedChecks });
   };
 
+  const handleResetMonthChecks = () => {
+    handleUpdateActiveMonthPlan({ checks: {} });
+  };
+
   const handleUpdateMonthSummary = (summary: string) => {
     handleUpdateActiveMonthPlan({ summary });
   };
@@ -795,22 +799,6 @@ export default function App() {
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-lg font-sans font-bold tracking-tight">一体化日程自律管理</h1>
                 
-                {/* Database Connection indicator */}
-                {dbStatus && (
-                  <button
-                    onClick={() => setShowDbHelp(true)}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono border cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-all font-bold ${
-                      dbStatus.dbType === 'supabase'
-                        ? 'bg-emerald-950 text-emerald-300 border-emerald-800/80 hover:bg-emerald-900/60'
-                        : 'bg-amber-950 text-amber-300 border-amber-800/80 hover:bg-amber-900/60'
-                    }`}
-                    title="点击查看 Supabase 数据库连接配置说明"
-                  >
-                    <Database className="w-3 h-3" />
-                    <span>{dbStatus.dbType === 'supabase' ? 'Supabase 已连通' : '本地 JSON 库'}</span>
-                  </button>
-                )}
-
                 {/* Real-time Cloud Synced indicator */}
                 <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700/50">
                   {syncStatus === 'synced' && (
@@ -1010,6 +998,7 @@ export default function App() {
             annualGoal={currentMonthGoal}
             onUpdateHabits={handleUpdateActiveMonthHabits}
             onToggleCheck={handleToggleMonthCheck}
+            onResetChecks={handleResetMonthChecks}
             onUpdateSummary={handleUpdateMonthSummary}
             onChangeMonth={handleChangeMonth}
             year={plannerData.currentYear}
