@@ -32,7 +32,7 @@ npm run build
 npm run start
 ```
 
-`npm run dev` starts `server.ts` through `tsx` on port `3000`. The Express server mounts Vite middleware in development and serves `dist/` in production.
+`npm run dev` starts `server.ts` through `tsx`. The default port is `3000`; use `PORT=3001 npm run dev` when `3000` is occupied. The Express server mounts Vite middleware in development and serves `dist/` in production.
 
 ## Data And Storage Rules
 
@@ -42,6 +42,7 @@ npm run start
 - Auth token key: `integration_planner_auth_token_v1`.
 - Backend stores users and planner data in Supabase when configured and usable.
 - If Supabase is missing or unavailable, backend falls back to local JSON files in `data_db/`.
+- Supabase schema lives in `supabase/migrations/0001_initial_schema.sql`; backend access should use `SUPABASE_SERVICE_ROLE_KEY`.
 - Do not commit `.env*`, `data_db/`, `dist/`, `node_modules/`, or generated backups.
 
 ## API Contract
@@ -64,7 +65,7 @@ npm run start
 
 ## Known Current Facts
 
-- There is no Git repository initialized in this folder at the time this file was added.
-- `.env.example` exists and documents `GEMINI_API_KEY`, `APP_URL`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY`.
+- Git is initialized on `main`; baseline commit exists.
+- `.env.example` exists and documents `GEMINI_API_KEY`, `APP_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
 - `package.json` still uses the default package name `react-example`.
 - The app has Google AI Studio comments/imports, but current read did not find an active Gemini feature path in the app UI/API.

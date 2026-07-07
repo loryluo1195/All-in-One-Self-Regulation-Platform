@@ -77,13 +77,14 @@ Watch-out: some weekly code treats day indexes as 1-7 in rendered slot keys. Bef
 - `APP_URL`: hosted app URL.
 - `SUPABASE_URL`: Supabase project URL.
 - `SUPABASE_ANON_KEY`: Supabase anon key.
+- `SUPABASE_SERVICE_ROLE_KEY`: backend-only database key. Required for the RLS-enabled Supabase schema.
 
 Local file fallback works without Supabase, but production persistence should use Supabase or another durable database.
 
 ## Development Defaults
 
 - Node.js 18+.
-- Dev server port is hardcoded to `3000` in `server.ts`.
+- Dev server default port is `3000`, but `server.ts` supports `PORT`, e.g. `PORT=3001 npm run dev`.
 - Type check command is named `lint` and runs `tsc --noEmit`.
 - Build command runs Vite, then bundles server with esbuild.
 
@@ -94,5 +95,5 @@ Local file fallback works without Supabase, but production persistence should us
 - Password hashing uses PBKDF2 with 1000 iterations; acceptable for MVP but should be strengthened before serious multi-user deployment.
 - Sessions are in-memory, so login sessions are lost on server restart and do not work across multiple server instances.
 - `data_db/` is runtime data and should be ignored by version control.
-- Current Supabase schema is emitted from `/api/db-status`; migrations are not yet versioned as SQL files.
+- Supabase schema is versioned at `supabase/migrations/0001_initial_schema.sql`.
 - Several UI modules are large. If a feature grows further, extract logic after tests or after a concrete change creates duplication.

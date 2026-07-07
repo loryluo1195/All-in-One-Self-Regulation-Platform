@@ -10,7 +10,7 @@ dotenv.config();
 
 // Setup Express
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
 
 app.use(express.json({ limit: '10mb' }));
 
@@ -21,6 +21,10 @@ if (!fs.existsSync(DB_DIR)) {
 }
 
 const USERS_FILE = path.join(DB_DIR, 'users.json');
+const SUPABASE_SETUP_SQL_PATH = path.join(process.cwd(), 'supabase', 'migrations', '0001_initial_schema.sql');
+const SUPABASE_SETUP_SQL = fs.existsSync(SUPABASE_SETUP_SQL_PATH)
+  ? fs.readFileSync(SUPABASE_SETUP_SQL_PATH, 'utf8')
+  : '';
 
 // Interface for User DB
 interface UserRecord {
@@ -37,15 +41,22 @@ const activeSessions = new Map<string, { userId: string; username: string; expir
 // ==================== SUPABASE CONFIGURATION ====================
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const supabaseDbKey = supabaseServiceRoleKey || supabaseAnonKey;
 
-const isSupabaseConfigured = !!(supabaseUrl && supabaseAnonKey);
+const isSupabaseConfigured = !!(supabaseUrl && supabaseDbKey);
 let supabase: ReturnType<typeof createClient> | null = null;
 let supabaseStatusError: string | null = null;
 
 if (isSupabaseConfigured) {
   try {
-    supabase = createClient(supabaseUrl!, supabaseAnonKey!);
-    console.log('Supabase client initialized successfully!');
+    supabase = createClient(supabaseUrl!, supabaseDbKey!, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false
+      }
+    });
+    console.log(`Supabase client initialized with ${supabaseServiceRoleKey ? 'service role' : 'anon'} key.`);
   } catch (err: any) {
     supabaseStatusError = err.message || 'Initialization failed';
     console.error('Failed to initialize Supabase client:', err);
@@ -58,24 +69,101 @@ if (isSupabaseConfigured) {
 async function checkSupabaseTables() {
   if (!supabase) return;
   try {
-    const { error } = await (supabase as any).from('users').select('id').limit(1);
-    if (error) {
-      if (error.code === '42P01') {
+    const tableChecks = await Promise.all([
+      (supabase as any).from('users').select('id').limit(1),
+      (supabase as any).from('planners').select('user_id').limit(1)
+    ]);
+
+    const errors = tableChecks.map(result => result.error).filter(Boolean);
+    if (errors.length > 0) {
+      const missingTable = errors.some(error => error.code === '42P01');
+      if (missingTable) {
         supabaseStatusError = 'tables_missing';
-        console.warn('⚠️ Supabase tables ("users" or "planners") do not exist. User needs to execute setup SQL.');
-      } else {
-        supabaseStatusError = error.message;
-        console.error('⚠️ Supabase connection error:', error.message);
+        console.warn('Supabase tables are missing. Run supabase/migrations/0001_initial_schema.sql.');
+        return;
       }
+
+      const firstError = errors[0];
+      if (!supabaseServiceRoleKey && firstError.code === '42501') {
+        supabaseStatusError = 'service_role_key_required';
+        console.error('Supabase rejected anon access. Set SUPABASE_SERVICE_ROLE_KEY for backend database access.');
+        return;
+      }
+
+      supabaseStatusError = firstError.message;
+      console.error('Supabase connection error:', firstError.message);
     } else {
-      console.log('✅ Supabase connection and tables verified successfully!');
+      console.log('Supabase connection and tables verified successfully.');
       supabaseStatusError = null;
     }
   } catch (err: any) {
     supabaseStatusError = err.message || 'Verification failed';
-    console.error('⚠️ Failed to verify Supabase tables:', err);
+    console.error('Failed to verify Supabase tables:', err);
   }
 }
+
+function canUseSupabase(): boolean {
+  return !!supabase && !supabaseStatusError;
+}
+
+function shouldTrySupabase(): boolean {
+  return !!supabase && supabaseStatusError !== 'tables_missing' && supabaseStatusError !== 'service_role_key_required';
+}
+
+function getDbType(): 'supabase' | 'local-file' {
+  return canUseSupabase() ? 'supabase' : 'local-file';
+}
+
+function getMaskedSupabaseUrl(): string | null {
+  return supabaseUrl ? `${supabaseUrl.substring(0, 15)}...` : null;
+}
+
+function getSupabaseStatusMessage(): string {
+  if (!isSupabaseConfigured) {
+    return 'Supabase env vars are missing. Using local file storage.';
+  }
+  if (supabaseStatusError === 'tables_missing') {
+    return 'Supabase is configured, but tables are missing. Run the migration SQL.';
+  }
+  if (supabaseStatusError === 'service_role_key_required') {
+    return 'Supabase RLS requires SUPABASE_SERVICE_ROLE_KEY for backend access.';
+  }
+  if (supabaseStatusError) {
+    return `Supabase error: ${supabaseStatusError}`;
+  }
+  return 'Supabase is connected and active.';
+}
+
+function shouldUseSupabaseForWrites(): boolean {
+  return canUseSupabase();
+}
+
+function shouldUseSupabaseForReads(): boolean {
+  return shouldTrySupabase();
+}
+
+function logSupabaseFallback(context: string, error: any) {
+  console.error(`Supabase ${context} failed, falling back to local file:`, error);
+}
+
+function normalizeUsername(username: string): string {
+  return username.trim().toLowerCase();
+}
+
+function mapSupabaseUser(u: any): UserRecord {
+  return {
+    id: u.id,
+    username: u.username,
+    salt: u.salt,
+    hash: u.hash,
+    createdAt: u.created_at || u.createdAt
+  };
+}
+
+/*
+ * Supabase is intentionally a backend-only dependency in this app. The React
+ * client talks to Express; Express talks to Supabase with service credentials.
+ */
 
 // Read local users backup helper
 function readUsersLocal(): UserRecord[] {
@@ -116,29 +204,23 @@ function verifyPassword(password: string, salt: string, hash: string): boolean {
 // --- Unified DB Wrapper for Users ---
 
 async function dbFindUserByUsername(username: string): Promise<UserRecord | null> {
-  const cleanUsername = username.trim().toLowerCase();
+  const cleanUsername = normalizeUsername(username);
   
-  if (supabase && supabaseStatusError !== 'tables_missing') {
+  if (shouldUseSupabaseForReads()) {
     try {
       const { data, error } = await (supabase as any)
         .from('users')
         .select('*')
-        .ilike('username', cleanUsername);
+        .eq('username', cleanUsername)
+        .limit(1);
         
       if (error) {
-        console.error('Supabase findUser error, falling back to local file:', error);
+        logSupabaseFallback('findUser', error);
       } else if (data && data.length > 0) {
-        const u = data[0];
-        return {
-          id: u.id,
-          username: u.username,
-          salt: u.salt,
-          hash: u.hash,
-          createdAt: u.created_at || u.createdAt
-        };
+        return mapSupabaseUser(data[0]);
       }
     } catch (err) {
-      console.error('Supabase query exception, falling back to local file:', err);
+      logSupabaseFallback('findUser', err);
     }
   }
   
@@ -149,7 +231,7 @@ async function dbFindUserByUsername(username: string): Promise<UserRecord | null
 }
 
 async function dbCreateUser(user: UserRecord): Promise<boolean> {
-  if (supabase && supabaseStatusError !== 'tables_missing') {
+  if (shouldUseSupabaseForWrites()) {
     try {
       const { error } = await (supabase as any)
         .from('users')
@@ -164,9 +246,9 @@ async function dbCreateUser(user: UserRecord): Promise<boolean> {
       if (!error) {
         return true;
       }
-      console.error('Supabase createUser error, falling back to local file:', error);
+      logSupabaseFallback('createUser', error);
     } catch (err) {
-      console.error('Supabase insert failed, falling back to local file:', err);
+      logSupabaseFallback('createUser', err);
     }
   }
   
@@ -180,7 +262,7 @@ async function dbCreateUser(user: UserRecord): Promise<boolean> {
 // --- Unified DB Wrapper for Planners ---
 
 async function dbGetPlanner(userId: string): Promise<any | null> {
-  if (supabase && supabaseStatusError !== 'tables_missing') {
+  if (shouldUseSupabaseForReads()) {
     try {
       const { data, error } = await (supabase as any)
         .from('planners')
@@ -192,12 +274,12 @@ async function dbGetPlanner(userId: string): Promise<any | null> {
         if (error.code === 'PGRST116') { // Record not found
           return null;
         }
-        console.error('Supabase getPlanner error, falling back to local file:', error);
+        logSupabaseFallback('getPlanner', error);
       } else if (data) {
         return data.data;
       }
     } catch (err) {
-      console.error('Supabase select planner exception, falling back to local file:', err);
+      logSupabaseFallback('getPlanner', err);
     }
   }
   
@@ -215,7 +297,7 @@ async function dbGetPlanner(userId: string): Promise<any | null> {
 }
 
 async function dbSavePlanner(userId: string, dataToSave: any): Promise<boolean> {
-  if (supabase && supabaseStatusError !== 'tables_missing') {
+  if (shouldUseSupabaseForWrites()) {
     try {
       const { error } = await (supabase as any)
         .from('planners')
@@ -228,9 +310,9 @@ async function dbSavePlanner(userId: string, dataToSave: any): Promise<boolean> 
       if (!error) {
         return true;
       }
-      console.error('Supabase savePlanner error, falling back to local file:', error);
+      logSupabaseFallback('savePlanner', error);
     } catch (err) {
-      console.error('Supabase upsert planner exception, falling back to local file:', err);
+      logSupabaseFallback('savePlanner', err);
     }
   }
   
@@ -277,24 +359,13 @@ function requireAuth(req: express.Request, res: express.Response, next: express.
 app.get('/api/db-status', (req, res) => {
   res.json({
     isConfigured: isSupabaseConfigured,
-    dbType: (isSupabaseConfigured && supabaseStatusError !== 'tables_missing' && !supabaseStatusError) ? 'supabase' : 'local-file',
-    supabaseUrl: supabaseUrl ? `${supabaseUrl.substring(0, 15)}...` : null,
+    dbType: getDbType(),
+    supabaseUrl: getMaskedSupabaseUrl(),
+    keyType: supabaseServiceRoleKey ? 'service-role' : (supabaseAnonKey ? 'anon' : 'none'),
     error: supabaseStatusError,
-    setupSql: `-- Create users table
-CREATE TABLE IF NOT EXISTS users (
-  id TEXT PRIMARY KEY,
-  username TEXT UNIQUE NOT NULL,
-  salt TEXT NOT NULL,
-  hash TEXT NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- Create planners table
-CREATE TABLE IF NOT EXISTS planners (
-  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  data JSONB NOT NULL,
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);`
+    message: getSupabaseStatusMessage(),
+    migrationPath: 'supabase/migrations/0001_initial_schema.sql',
+    setupSql: SUPABASE_SETUP_SQL
   });
 });
 
@@ -306,7 +377,7 @@ app.post('/api/auth/register', async (req, res) => {
       return res.status(400).json({ error: '用户名和密码不能为空' });
     }
 
-    const cleanUsername = String(username).trim();
+    const cleanUsername = normalizeUsername(String(username));
     if (cleanUsername.length < 2) {
       return res.status(400).json({ error: '用户名长度至少为 2 个字符' });
     }
@@ -345,7 +416,7 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(400).json({ error: '请输入用户名和密码' });
     }
 
-    const cleanUsername = String(username).trim();
+    const cleanUsername = normalizeUsername(String(username));
     const user = await dbFindUserByUsername(cleanUsername);
 
     if (!user || !verifyPassword(password, user.salt, user.hash)) {

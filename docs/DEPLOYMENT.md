@@ -12,6 +12,12 @@ npm run start
 
 生产服务默认监听 `3000`，访问 `http://localhost:3000`。
 
+如需指定端口：
+
+```bash
+PORT=3001 npm run start
+```
+
 ## 构建产物
 
 `npm run build` 会执行两步：
@@ -31,6 +37,7 @@ npm run start
 
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
 - `APP_URL`
 
 按需配置：
@@ -41,18 +48,18 @@ npm run start
 
 ## Supabase 初始化
 
-启动应用后可打开登录页上的数据库状态提示，或请求：
+完整步骤见 [SUPABASE.md](SUPABASE.md)。启动应用后可打开登录页上的数据库状态提示，或请求：
 
 ```bash
 curl http://localhost:3000/api/db-status
 ```
 
-接口会返回当前代码内置的建表 SQL。当前需要两张表：
+接口会返回当前迁移 SQL。当前需要两张表：
 
 - `users`
 - `planners`
 
-后续正式上线前，建议把这段 SQL 固化为版本化迁移文件。
+版本化迁移文件位于 `supabase/migrations/0001_initial_schema.sql`。
 
 ## 上线前检查
 

@@ -14,6 +14,14 @@ npm run dev
 
 默认访问：`http://localhost:3000`
 
+如果 `3000` 端口已被其他项目占用：
+
+```bash
+PORT=3001 npm run dev
+```
+
+然后访问 `http://localhost:3001`。
+
 ## 常用命令
 
 ```bash
@@ -29,6 +37,7 @@ npm run start    # 运行生产构建产物
 - [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md)：架构、数据模型、API、存储流和当前技术债。
 - [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md)：开发流程、代码边界和迭代规范。
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)：上线前检查、环境变量和部署流程。
+- [docs/SUPABASE.md](docs/SUPABASE.md)：Supabase 云数据库接入和验证。
 - [CHANGELOG.md](CHANGELOG.md)：版本记录。
 
 ## 核心结构
@@ -45,10 +54,11 @@ npm run start    # 运行生产构建产物
 
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
 - `GEMINI_API_KEY`
 - `APP_URL`
 
-未配置 Supabase 时，后端会回退到本地 `data_db/` JSON 文件，适合本地开发，不适合作为正式线上持久化方案。
+Supabase 初始化见 [docs/SUPABASE.md](docs/SUPABASE.md)。未配置 Supabase 时，后端会回退到本地 `data_db/` JSON 文件，适合本地开发，不适合作为正式线上持久化方案。
 
 ## 后续协作原则
 

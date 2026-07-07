@@ -1,5 +1,15 @@
 # 更新日志
 
+## [0.1.2] - 2026-07-07
+
+### 新增
+- 新增 Supabase 迁移文件 `supabase/migrations/0001_initial_schema.sql`。
+- 新增 `docs/SUPABASE.md`，整理云数据库配置、初始化和验证流程。
+
+### 变更
+- 后端 Supabase 连接优先使用 `SUPABASE_SERVICE_ROLE_KEY`，并返回更明确的 `/api/db-status` 状态。
+- 服务端端口支持通过 `PORT` 环境变量覆盖，便于避开本地端口占用。
+
 ## [0.1.1] - 2026-07-07
 
 ### 文档

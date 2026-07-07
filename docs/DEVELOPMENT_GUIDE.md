@@ -65,12 +65,10 @@ npm run build
 
 ## 版本管理
 
-当前目录尚未初始化 Git 仓库。开始正式迭代前建议：
+当前目录已初始化 Git 仓库。开始新功能前建议先确认工作区状态：
 
 ```bash
-git init
-git add .
-git commit -m "chore: baseline imported app"
+git status --short
 ```
 
 推荐分支：
