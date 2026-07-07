@@ -39,6 +39,10 @@ const WEEKDAY_CARD_COLORS = [
   'bg-orange-50/15 border-t-orange-400'
 ];
 
+const TIMETABLE_GRID_STYLE = {
+  gridTemplateColumns: '150px repeat(7, 180px)'
+};
+
 export default function WeeklyPlan({
   weeklySchedule,
   onUpdateSchedule,
@@ -480,9 +484,9 @@ export default function WeeklyPlan({
         {/* Left Side: Weekly Timetable (Spans 9 layout columns on desktop) */}
         <div className="xl:col-span-9 space-y-4">
           <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs overflow-x-auto" id="timetable-scroller">
-          <div className="min-w-[980px]" id="timetable-grid-wrapper">
+          <div className="min-w-[1506px]" id="timetable-grid-wrapper">
             {/* Header row: Time Slots label + Weekdays */}
-            <div className="grid grid-cols-[125px_repeat(7,1fr)] gap-3 mb-4">
+            <div className="grid gap-3 mb-4" style={TIMETABLE_GRID_STYLE}>
               {/* Column 1 header: Time Slots Control */}
               <div className="p-2 text-center font-sans shadow-sm rounded-xl border border-slate-100 bg-slate-50/80 flex flex-col items-center justify-center gap-1 min-h-[46px]" id="time-slots-header">
                 <span className="text-[10px] font-mono tracking-wide text-slate-400">时间段</span>
@@ -510,7 +514,7 @@ export default function WeeklyPlan({
                 return (
                   <div
                     key={idx}
-                    className={`p-2.5 rounded-xl border text-center font-sans shadow-sm flex flex-col items-center justify-center gap-0.5 ${WEEKDAY_HEADER_COLORS[idx]}`}
+                    className={`p-2.5 rounded-xl border text-center font-sans shadow-sm flex flex-col items-center justify-center gap-0.5 w-full min-w-0 ${WEEKDAY_HEADER_COLORS[idx]}`}
                     id={`day-header-${idx}`}
                   >
                     <span className="text-[11px] font-mono tracking-wide opacity-90">{dayLabelStr}</span>
@@ -521,7 +525,7 @@ export default function WeeklyPlan({
             </div>
 
             {/* Time slot rows with consecutive identical slots merged */}
-            <div className="grid grid-cols-[125px_repeat(7,1fr)] gap-3">
+            <div className="grid gap-3" style={TIMETABLE_GRID_STYLE}>
               {/* Column 1: Row controls and active slots */}
               <div className="space-y-3 flex flex-col justify-start" id="time-slots-column">
                 {timeSlots.map((slot) => {
@@ -537,7 +541,7 @@ export default function WeeklyPlan({
                       onDragLeave={handleDragLeave}
                       onDrop={(e) => handleDrop(e, slot.id)}
                       onDragEnd={handleDragEnd}
-                      className={`p-2.5 rounded-xl border border-dashed transition-all flex flex-col items-center text-center relative group select-none ${
+                      className={`p-2.5 rounded-xl border border-dashed transition-all flex flex-col items-center text-center relative group select-none w-full min-w-0 overflow-hidden ${
                         isDragged
                           ? 'opacity-30 border-indigo-300 bg-indigo-50/20 scale-95'
                           : isDragOver
@@ -634,12 +638,12 @@ export default function WeeklyPlan({
                         <div
                           key={firstSlot.id}
                           onClick={() => handleCellClick(dIdx, firstSlot.id)}
-                          className={`p-3 rounded-xl border border-t-[3px] shadow-2xs group cursor-pointer relative flex flex-col transition-all duration-200 hover:shadow-xs hover:scale-[1.01] ${WEEKDAY_CARD_COLORS[dIdx]} ${borderStyle}`}
+                          className={`p-3 rounded-xl border border-t-[3px] shadow-2xs group cursor-pointer relative flex flex-col transition-all duration-200 hover:shadow-xs w-full min-w-0 overflow-hidden ${WEEKDAY_CARD_COLORS[dIdx]} ${borderStyle}`}
                           style={{ height: `${heightPx}px` }}
                           id={`cell-${dIdx}-${firstSlot.id}`}
                         >
                           {/* Inner cell header: standard default duration range + checkbox status switcher */}
-                          <div className="flex items-center justify-between gap-2 text-[10px] font-mono font-semibold text-slate-400 select-none pb-1.5 shrink-0">
+                          <div className="flex items-center justify-between gap-2 text-[10px] font-mono font-semibold text-slate-400 select-none pb-1.5 shrink-0 min-w-0">
                             <span className="flex items-center gap-1 min-w-0 flex-1 overflow-hidden">
                               <span className="whitespace-nowrap truncate">{combinedTimeRange}</span>
                               {N > 1 && (
@@ -720,7 +724,7 @@ export default function WeeklyPlan({
             </div>
 
             {/* Bottom calculation of hours completed (Image 1 bottom sum) */}
-            <div className="grid grid-cols-[125px_repeat(7,1fr)] gap-3 mt-4 border-t border-dashed border-slate-100 pt-3 bg-slate-50/30 p-2.5 rounded-xl">
+            <div className="grid gap-3 mt-4 border-t border-dashed border-slate-100 pt-3 bg-slate-50/30 p-2.5 rounded-xl" style={TIMETABLE_GRID_STYLE}>
               <div className="text-center flex flex-col justify-center items-center" id="completed-hours-header">
                 <span className="text-[10px] font-sans text-slate-400">每日统计</span>
                 <span className="text-xs font-bold text-slate-600">已达标</span>
