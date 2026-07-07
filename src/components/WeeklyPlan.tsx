@@ -40,7 +40,7 @@ const WEEKDAY_CARD_COLORS = [
 ];
 
 const TIMETABLE_GRID_STYLE = {
-  gridTemplateColumns: '150px repeat(7, 180px)'
+  gridTemplateColumns: '126px repeat(7, 142px)'
 };
 
 export default function WeeklyPlan({
@@ -479,14 +479,14 @@ export default function WeeklyPlan({
       </div>
 
       {/* Main Grid: Days of current week and Sidebar */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5" id="weekly-plan-main-columns">
+      <div className="space-y-5" id="weekly-plan-main-columns">
         
-        {/* Left Side: Weekly Timetable (Spans 9 layout columns on desktop) */}
-        <div className="xl:col-span-9 space-y-4">
+        {/* Weekly Timetable */}
+        <div className="space-y-4">
           <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs overflow-x-auto" id="timetable-scroller">
-          <div className="min-w-[1506px]" id="timetable-grid-wrapper">
+          <div className="min-w-[1176px]" id="timetable-grid-wrapper">
             {/* Header row: Time Slots label + Weekdays */}
-            <div className="grid gap-3 mb-4" style={TIMETABLE_GRID_STYLE}>
+            <div className="grid gap-2 mb-4" style={TIMETABLE_GRID_STYLE}>
               {/* Column 1 header: Time Slots Control */}
               <div className="p-2 text-center font-sans shadow-sm rounded-xl border border-slate-100 bg-slate-50/80 flex flex-col items-center justify-center gap-1 min-h-[46px]" id="time-slots-header">
                 <span className="text-[10px] font-mono tracking-wide text-slate-400">时间段</span>
@@ -525,9 +525,9 @@ export default function WeeklyPlan({
             </div>
 
             {/* Time slot rows with consecutive identical slots merged */}
-            <div className="grid gap-3" style={TIMETABLE_GRID_STYLE}>
+            <div className="grid gap-2" style={TIMETABLE_GRID_STYLE}>
               {/* Column 1: Row controls and active slots */}
-              <div className="space-y-3 flex flex-col justify-start" id="time-slots-column">
+              <div className="space-y-2 flex flex-col justify-start" id="time-slots-column">
                 {timeSlots.map((slot) => {
                   const isDragged = draggedSlotId === slot.id;
                   const isDragOver = dragOverSlotId === slot.id;
@@ -554,8 +554,8 @@ export default function WeeklyPlan({
                       {/* Drag handle */}
                       <GripVertical className="opacity-0 group-hover:opacity-60 text-slate-400 w-3.5 h-3.5 absolute left-1 px-0.5 top-1/2 -translate-y-1/2 transition-opacity select-none duration-200 pointer-events-none" />
 
-                      <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-1 px-5">
-                        <div className="text-base font-mono font-bold text-slate-700 whitespace-nowrap">{slot.timeRange}</div>
+                      <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-1 px-2">
+                        <div className="text-sm font-mono font-bold text-slate-700 whitespace-nowrap">{slot.timeRange}</div>
                         {slot.defaultText && (
                           <div className="text-[10px] text-slate-400 line-clamp-1 leading-relaxed max-w-full" title={slot.defaultText}>
                             {slot.defaultText}
@@ -605,7 +605,7 @@ export default function WeeklyPlan({
               {weekDays.map((day, dIdx) => {
                 const blocks = getGroupedBlocksForDay(dIdx);
                 return (
-                  <div key={dIdx} className="space-y-3 flex flex-col justify-start" id={`day-column-${dIdx}`}>
+                  <div key={dIdx} className="space-y-2 flex flex-col justify-start" id={`day-column-${dIdx}`}>
                     {blocks.map((block) => {
                       const firstSlot = block.slots[0];
                       const isEditing = editingCell?.dayIdx === dIdx && editingCell?.slotId === firstSlot.id;
@@ -627,7 +627,7 @@ export default function WeeklyPlan({
                       const end = block.slots[block.slots.length - 1].timeRange.split('-')[1];
                       const combinedTimeRange = `${start}-${end}`;
                       const N = block.slots.length;
-                      const heightPx = 110 * N + 12 * (N - 1);
+                      const heightPx = 110 * N + 8 * (N - 1);
 
                       // Find if any slot in this block is associated with a monthly habit
                       const associatedHabit = block.slots
@@ -724,7 +724,7 @@ export default function WeeklyPlan({
             </div>
 
             {/* Bottom calculation of hours completed (Image 1 bottom sum) */}
-            <div className="grid gap-3 mt-4 border-t border-dashed border-slate-100 pt-3 bg-slate-50/30 p-2.5 rounded-xl" style={TIMETABLE_GRID_STYLE}>
+            <div className="grid gap-2 mt-4 border-t border-dashed border-slate-100 pt-3 bg-slate-50/30 p-2.5 rounded-xl" style={TIMETABLE_GRID_STYLE}>
               <div className="text-center flex flex-col justify-center items-center" id="completed-hours-header">
                 <span className="text-[10px] font-sans text-slate-400">每日统计</span>
                 <span className="text-xs font-bold text-slate-600">已达标</span>
@@ -870,8 +870,8 @@ export default function WeeklyPlan({
           </div>
         </div>
 
-        {/* Right Side: Sidebar - Tasks & Habits Synced on Option A (Spans 3 layout columns on desktop) */}
-        <div className="xl:col-span-3 space-y-5" id="weekly-sidebar">
+        {/* Sidebar - Tasks & Habits Synced on Option A */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5" id="weekly-sidebar">
           
           {/* Section 1: Weekly Objectives (本周目标) */}
           <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-4">
