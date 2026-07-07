@@ -43,128 +43,34 @@ import ConfirmModal from './components/ConfirmModal';
 const LOCAL_STORAGE_KEY = 'integration_planner_app_data_v1';
 const AUTH_TOKEN_KEY = 'integration_planner_auth_token_v1';
 
-// Initial Mock Seed Data matching screenshots exactly
+// Initial empty planner data for new users and data reset.
 const getInitialSeedData = (): AppPlannerData => {
-  const pivotYear = 2026;
-  const pivotMonth = 3;
-  const pivotMondayDateStr = '2026-03-02';
-
-  const annualGoals: AnnualGoals = {
-    1: '1月：固化日常自律习惯，完成行测一轮系统核心课',
-    2: '2月：针对行测弱项模块（资料分析+数量关系）进行专项巩固',
-    3: '3月突破行测真题段，申论大作文及题干归纳精讲精练',
-    4: '4月：全真模拟整卷演练，申论和行测深度模考，冲刺湖北省考',
-    5: '5月：回顾并精细剖析高频错题本，查漏补缺，保持高敏感状态',
-    6: '6月：制定年中复盘与调整，确定下半年度冲刺策略',
-    7: '7月：集中攻防申论时政材料与重点模块突围',
-    8: '8月：启动全真纸质卷限时练习，加强体能与自律保障',
-    9: '9月：国考全面启动，进入首轮疯狂刷题与巩固周期',
-    10: '10月：针对性提纯解题方法与蒙题技巧，突击强项争取满分',
-    11: '11月：参加国考全套演练，冲刺过高分段',
-    12: '12月：冲刺阶段大复盘，沉着面对面试及笔试洗礼'
-  };
-
-  const defaultHabits = getDefaultHabits();
-
-  const marchPlan: MonthPlan = {
-    year: 2026,
-    month: 3,
-    habits: defaultHabits,
-    checks: {},
-    summary: ''
-  };
-
-  const marchWeeklySchedule: WeeklySchedule = {
-    goals: [
-      { id: 'wt-1', text: '湖北省考行测真题卷*5套', completed: true },
-      { id: 'wt-2', text: '判断复盘-错题回顾+知识点背写', completed: true },
-      { id: 'wt-3', text: '申论素材背诵（各类话题范文一篇）', completed: true },
-      { id: 'wt-4', text: '申论刷题-饮冰对策小题+湖北省考真题卷*4套', completed: false }
-    ],
-    slots: {
-      'day-0-slot-1': { text: '起床+早餐', status: 'completed' },
-      'day-0-slot-2': { text: '背申论素材民生', status: 'completed' },
-      'day-0-slot-3': { text: '判断错题复盘 (逻辑+分析)', status: 'completed' },
-      'day-0-slot-4': { text: '判断错题复盘 (类比)', status: 'completed' },
-      'day-0-slot-5': { text: '超格早自习刷题1', status: 'completed' },
-      'day-0-slot-6': { text: '2020年湖北申论县级卷', status: 'completed' },
-      'day-0-slot-7': { text: '申论复盘', status: 'completed' },
-      'day-0-slot-8': { text: '申论复盘', status: 'completed' },
-      'day-0-slot-9': { text: '大作文写作学习与积累', status: 'completed' },
-
-      'day-1-slot-1': { text: '起床+早餐', status: 'completed' },
-      'day-1-slot-2': { text: '背申论素材民生', status: 'completed' },
-      'day-1-slot-3': { text: '2018湖北省考行测真题', status: 'completed' },
-      'day-1-slot-4': { text: '行测真题复盘', status: 'completed' },
-      'day-1-slot-5': { text: '超格早自习刷题2', status: 'completed' },
-      'day-1-slot-6': { text: '饮冰对策题1', status: 'completed' },
-      'day-1-slot-7': { text: '饮冰对策题1', status: 'completed' },
-      'day-1-slot-8': { text: '饮冰对策题2', status: 'completed' },
-      'day-1-slot-9': { text: '行测真题复盘', status: 'completed' },
-
-      'day-2-slot-1': { text: '起床+早餐', status: 'completed' },
-      'day-2-slot-2': { text: '背申论素材经济-新质生产力', status: 'completed' },
-      'day-2-slot-3': { text: '2019湖北省考行测真题', status: 'completed' },
-      'day-2-slot-4': { text: '行测真题复盘', status: 'completed' },
-      'day-2-slot-5': { text: '超格早自习刷题3', status: 'completed' },
-      'day-2-slot-6': { text: '2021年湖北申论县级卷', status: 'completed' },
-      'day-2-slot-7': { text: '申论复盘', status: 'completed' },
-      'day-2-slot-8': { text: '申论复盘', status: 'completed' },
-      'day-2-slot-9': { text: '申论复盘订正', status: 'completed' },
-
-      'day-3-slot-1': { text: '起床+早餐', status: 'completed' },
-      'day-3-slot-2': { text: '背申论素材经济-区域协调发展', status: 'completed' },
-      'day-3-slot-3': { text: '2020湖北省考行测真题', status: 'completed' },
-      'day-3-slot-4': { text: '行测真题复盘', status: 'completed' },
-      'day-3-slot-5': { text: '超格早自习刷题4', status: 'completed' },
-      'day-3-slot-6': { text: '饮冰对策题2', status: 'completed' },
-      'day-3-slot-7': { text: '行测真题复盘', status: 'completed' },
-      'day-3-slot-8': { text: '大作文写作学习与训练', status: 'completed' },
-      'day-3-slot-9': { text: '行测真题研读', status: 'completed' },
-
-      'day-4-slot-1': { text: '起床+早餐', status: 'completed' },
-      'day-4-slot-2': { text: '背申论素材开头结尾模板', status: 'completed' },
-      'day-4-slot-3': { text: '2021湖北省考行测真题', status: 'completed' },
-      'day-4-slot-4': { text: '行测真题复盘', status: 'completed' },
-      'day-4-slot-5': { text: '超格早自习刷题5', status: 'completed' },
-      'day-4-slot-6': { text: '2022年湖北申论市县卷', status: 'completed' },
-      'day-4-slot-7': { text: '大作文写作学习与训练', status: 'completed' },
-      'day-4-slot-8': { text: '大作文写作学习与训练', status: 'completed' },
-      'day-4-slot-9': { text: '判断知识点背写', status: 'completed' },
-
-      'day-5-slot-1': { text: '起床+早餐', status: 'completed' },
-      'day-5-slot-2': { text: '背申论素材文化', status: 'completed' },
-      'day-5-slot-3': { text: '2022湖北省考行测真题', status: 'completed' },
-      'day-5-slot-4': { text: '行测真题复盘', status: 'completed' },
-      'day-5-slot-5': { text: '超格早自习套卷1', status: 'completed' },
-      'day-5-slot-6': { text: '大作文写作学习与研讨', status: 'completed' },
-      'day-5-slot-7': { text: '大作文写作学习与研讨', status: 'completed' },
-      'day-5-slot-8': { text: '大作文精写演练', status: 'completed' },
-      'day-5-slot-9': { text: '行测真题复盘与订正', status: 'completed' },
-
-      'day-6-slot-1': { text: '起床+早餐', status: 'completed' },
-      'day-6-slot-2': { text: '通勤', status: 'pending' },
-      'day-6-slot-3': { text: '粉笔线下模考行测', status: 'completed' },
-      'day-6-slot-4': { text: '吃饭', status: 'pending' },
-      'day-6-slot-5': { text: '午休', status: 'pending' },
-      'day-6-slot-6': { text: '粉笔线下模考申论', status: 'completed' },
-      'day-6-slot-7': { text: '通勤', status: 'pending' },
-      'day-6-slot-8': { text: '行测模考复盘', status: 'completed' },
-      'day-6-slot-9': { text: '超格早自习套卷2', status: 'completed' }
-    }
-  };
+  const today = new Date();
+  const currentYear = today.getFullYear();
+  const currentMonth = today.getMonth() + 1;
+  const selectedWeekStartDate = formatDate(getMonday(today));
 
   return {
-    annualGoals,
+    annualGoals: {},
     monthlyPlans: {
-      [`month-${pivotYear}-${pivotMonth}`]: marchPlan
+      [`month-${currentYear}-${currentMonth}`]: {
+        year: currentYear,
+        month: currentMonth,
+        habits: getDefaultHabits(),
+        checks: {},
+        summary: ''
+      }
     },
     weeklyPlans: {
-      [`week-${pivotMondayDateStr}`]: marchWeeklySchedule
+      [`week-${selectedWeekStartDate}`]: {
+        slots: {},
+        goals: []
+      }
     },
-    currentYear: pivotYear,
-    currentMonth: pivotMonth,
-    selectedWeekStartDate: pivotMondayDateStr
+    currentYear,
+    currentMonth,
+    selectedWeekStartDate,
+    pomodoros: []
   };
 };
 
