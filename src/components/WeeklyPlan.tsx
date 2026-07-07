@@ -40,7 +40,7 @@ const WEEKDAY_CARD_COLORS = [
 ];
 
 const TIMETABLE_GRID_STYLE = {
-  gridTemplateColumns: '150px repeat(7, 146px)'
+  gridTemplateColumns: '132px repeat(7, 134px)'
 };
 
 export default function WeeklyPlan({
@@ -479,12 +479,12 @@ export default function WeeklyPlan({
       </div>
 
       {/* Main Grid: Days of current week and Sidebar */}
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1228px)_minmax(320px,1fr)] gap-5 items-start" id="weekly-plan-main-columns">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1126px)_minmax(320px,1fr)] gap-5 items-start" id="weekly-plan-main-columns">
         
         {/* Weekly Timetable */}
         <div className="space-y-4 min-w-0">
           <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs overflow-x-auto" id="timetable-scroller">
-          <div className="min-w-[1228px]" id="timetable-grid-wrapper">
+          <div className="min-w-[1126px]" id="timetable-grid-wrapper">
             {/* Header row: Time Slots label + Weekdays */}
             <div className="grid gap-2 mb-4" style={TIMETABLE_GRID_STYLE}>
               {/* Column 1 header: Time Slots Control */}

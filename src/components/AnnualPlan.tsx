@@ -275,8 +275,8 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
         </div>
 
         {/* Timeline Canvas Box */}
-        <div className="overflow-x-auto pb-6 scrollbar-thin">
-          <div className="relative min-w-[1020px] h-[340px] px-8 select-none" id="timeline-inner-line-container">
+        <div className="pb-6 overflow-hidden">
+          <div className="relative w-full min-w-0 h-[340px] px-4 xl:px-8 select-none" id="timeline-inner-line-container">
             
             {/* Start Diamond Node (◆) */}
             <div className="absolute left-[1.5%] top-[159px] text-slate-800 text-[20px] z-20">◆</div>
@@ -365,7 +365,7 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
                     onDragStart={(e) => handleDragStart(e, milestone.id)}
                     onDragEnd={handleDragEnd}
                     onClick={() => handleTimelineClick(milestone.month)}
-                    className={`absolute w-[184px] min-h-[94px] p-3 rounded-xl border shadow-sm hover:shadow-md cursor-grab active:cursor-grabbing transition-all duration-200 select-none z-30 group ${color.bg}`}
+                    className={`absolute w-[148px] 2xl:w-[168px] min-h-[92px] p-3 rounded-xl border shadow-sm hover:shadow-md cursor-grab active:cursor-grabbing transition-all duration-200 select-none z-30 group ${color.bg}`}
                     style={{
                       left: `${xPos}%`,
                       top: isUp ? '10px' : '265px',
