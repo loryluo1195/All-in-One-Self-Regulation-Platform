@@ -174,10 +174,11 @@ export default function App() {
   const [user, setUser] = useState<{ id: string; username: string } | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
 
-  // Auth screen state ('login' | 'register')
-  const [authView, setAuthView] = useState<'login' | 'register'>('login');
+  // Auth screen state ('login' | 'register' | 'change-password')
+  const [authView, setAuthView] = useState<'login' | 'register' | 'change-password'>('login');
   const [authUsername, setAuthUsername] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [authNewPassword, setAuthNewPassword] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
@@ -349,18 +350,30 @@ export default function App() {
     setAuthError(null);
     setAuthSubmitting(true);
 
-    const endpoint = authView === 'login' ? '/api/auth/login' : '/api/auth/register';
+    const endpoint = authView === 'login'
+      ? '/api/auth/login'
+      : authView === 'register'
+        ? '/api/auth/register'
+        : '/api/auth/change-password';
 
     try {
+      const payload = authView === 'change-password'
+        ? {
+            username: authUsername,
+            currentPassword: authPassword,
+            newPassword: authNewPassword
+          }
+        : {
+            username: authUsername,
+            password: authPassword
+          };
+
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          username: authUsername,
-          password: authPassword
-        })
+        body: JSON.stringify(payload)
       });
 
       const resData = await response.json();
@@ -376,10 +389,15 @@ export default function App() {
         triggerToast('登录成功！欢迎回来！');
         // Fetch fresh data for logged in user
         await fetchPlannerData(resData.token);
-      } else {
+      } else if (authView === 'register') {
         triggerToast('注册成功！请使用刚注册的账号进行登录。');
         setAuthView('login');
         setAuthPassword('');
+      } else {
+        triggerToast('密码修改成功，请使用新密码重新登录。');
+        setAuthView('login');
+        setAuthPassword('');
+        setAuthNewPassword('');
       }
     } catch (err: any) {
       setAuthError(err.message);
@@ -698,12 +716,14 @@ export default function App() {
           <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl relative overflow-hidden">
             
             {/* View switcher Tabs */}
-            <div className="flex gap-1 bg-slate-950 p-1.5 rounded-2xl mb-6">
+            <div className="grid grid-cols-3 gap-1 bg-slate-950 p-1.5 rounded-2xl mb-6">
               <button
                 type="button"
                 onClick={() => {
                   setAuthView('login');
                   setAuthError(null);
+                  setAuthPassword('');
+                  setAuthNewPassword('');
                 }}
                 className={`flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
                   authView === 'login'
@@ -718,6 +738,8 @@ export default function App() {
                 onClick={() => {
                   setAuthView('register');
                   setAuthError(null);
+                  setAuthPassword('');
+                  setAuthNewPassword('');
                 }}
                 className={`flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
                   authView === 'register'
@@ -726,6 +748,22 @@ export default function App() {
                 }`}
               >
                 新建账号
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthView('change-password');
+                  setAuthError(null);
+                  setAuthPassword('');
+                  setAuthNewPassword('');
+                }}
+                className={`flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
+                  authView === 'change-password'
+                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                修改密码
               </button>
             </div>
 
@@ -756,19 +794,39 @@ export default function App() {
 
               {/* Password Input */}
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-slate-400 block tracking-wider uppercase">安全登录密码</label>
+                <label className="text-[10px] font-bold text-slate-400 block tracking-wider uppercase">
+                  {authView === 'change-password' ? '当前旧密码' : '安全登录密码'}
+                </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="password"
                     value={authPassword}
                     onChange={(e) => setAuthPassword(e.target.value)}
-                    placeholder="请输入安全密码"
+                    placeholder={authView === 'change-password' ? '请输入当前旧密码' : '请输入安全密码'}
                     required
                     className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-xl pl-10 pr-4 py-3 outline-hidden focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition-all font-sans"
                   />
                 </div>
               </div>
+
+              {authView === 'change-password' && (
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold text-slate-400 block tracking-wider uppercase">新的登录密码</label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      value={authNewPassword}
+                      onChange={(e) => setAuthNewPassword(e.target.value)}
+                      placeholder="请输入新密码"
+                      required
+                      minLength={4}
+                      className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-xl pl-10 pr-4 py-3 outline-hidden focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition-all font-sans"
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Submit Button */}
               <button
@@ -784,7 +842,13 @@ export default function App() {
                 ) : (
                   <>
                     <LogIn className="w-4 h-4" />
-                    <span>{authView === 'login' ? '立即安全登录' : '创建新账号并加入'}</span>
+                    <span>
+                      {authView === 'login'
+                        ? '立即安全登录'
+                        : authView === 'register'
+                          ? '创建新账号并加入'
+                          : '确认修改密码'}
+                    </span>
                   </>
                 )}
               </button>
@@ -793,7 +857,7 @@ export default function App() {
 
           {/* Prompt footer */}
           <p className="text-center text-[11px] text-slate-500 mt-6 font-mono">
-            Secure Backend Connection Port: 3000 • Verified SHA512 encryption
+            Secure Backend Connection • Verified SHA512 encryption
           </p>
         </div>
       </div>

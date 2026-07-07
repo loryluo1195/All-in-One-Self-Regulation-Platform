@@ -260,6 +260,49 @@ async function dbCreateUser(user: UserRecord): Promise<boolean> {
   return true;
 }
 
+async function dbUpdateUserPassword(userId: string, credentials: { salt: string; hash: string }): Promise<boolean> {
+  if (shouldUseSupabaseForWrites()) {
+    try {
+      const { error } = await (supabase as any)
+        .from('users')
+        .update({
+          salt: credentials.salt,
+          hash: credentials.hash
+        })
+        .eq('id', userId);
+
+      if (!error) {
+        return true;
+      }
+      logSupabaseFallback('updateUserPassword', error);
+    } catch (err) {
+      logSupabaseFallback('updateUserPassword', err);
+    }
+  }
+
+  const users = readUsersLocal();
+  const idx = users.findIndex(u => u.id === userId);
+  if (idx === -1) {
+    return false;
+  }
+
+  users[idx] = {
+    ...users[idx],
+    salt: credentials.salt,
+    hash: credentials.hash
+  };
+  writeUsersLocal(users);
+  return true;
+}
+
+function revokeSessionsForUser(userId: string): void {
+  for (const [token, session] of activeSessions.entries()) {
+    if (session.userId === userId) {
+      activeSessions.delete(token);
+    }
+  }
+}
+
 // --- Unified DB Wrapper for Planners ---
 
 async function dbGetPlanner(userId: string): Promise<any | null> {
@@ -448,7 +491,43 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
-// 3. Current User Endpoint
+// 3. Change Password Endpoint
+app.post('/api/auth/change-password', async (req, res) => {
+  try {
+    const { username, currentPassword, newPassword } = req.body;
+    if (!username || !currentPassword || !newPassword) {
+      return res.status(400).json({ error: '请输入用户名、旧密码和新密码' });
+    }
+
+    const cleanUsername = normalizeUsername(String(username));
+    const user = await dbFindUserByUsername(cleanUsername);
+
+    if (!user || !verifyPassword(String(currentPassword), user.salt, user.hash)) {
+      return res.status(400).json({ error: '用户名或旧密码不正确' });
+    }
+
+    if (String(newPassword).length < 4) {
+      return res.status(400).json({ error: '新密码长度至少为 4 个字符' });
+    }
+    if (String(currentPassword) === String(newPassword)) {
+      return res.status(400).json({ error: '新密码不能与旧密码相同' });
+    }
+
+    const nextCredentials = hashPassword(String(newPassword));
+    const success = await dbUpdateUserPassword(user.id, nextCredentials);
+    if (!success) {
+      return res.status(500).json({ error: '密码更新失败，请稍后重试' });
+    }
+
+    revokeSessionsForUser(user.id);
+    return res.json({ success: true, message: '密码修改成功，请重新登录' });
+  } catch (err: any) {
+    console.error('Change password error:', err);
+    return res.status(500).json({ error: '服务器内部错误，请稍后重试' });
+  }
+});
+
+// 4. Current User Endpoint
 app.get('/api/auth/me', (req, res) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -468,7 +547,7 @@ app.get('/api/auth/me', (req, res) => {
   });
 });
 
-// 4. Logout Endpoint
+// 5. Logout Endpoint
 app.post('/api/auth/logout', (req, res) => {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -478,7 +557,7 @@ app.post('/api/auth/logout', (req, res) => {
   return res.json({ success: true });
 });
 
-// 5. Get Planner Data
+// 6. Get Planner Data
 app.get('/api/planner', requireAuth, async (req, res) => {
   try {
     const userId = (req as any).userId;
@@ -495,7 +574,7 @@ app.get('/api/planner', requireAuth, async (req, res) => {
   }
 });
 
-// 6. Save Planner Data
+// 7. Save Planner Data
 app.post('/api/planner', requireAuth, async (req, res) => {
   try {
     const userId = (req as any).userId;
