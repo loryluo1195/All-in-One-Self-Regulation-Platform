@@ -5,7 +5,8 @@ import crypto from 'crypto';
 import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 
-// Load environment variables
+// Load environment variables. Local secrets live in .env.local; .env remains an optional fallback.
+dotenv.config({ path: '.env.local' });
 dotenv.config();
 
 // Setup Express
