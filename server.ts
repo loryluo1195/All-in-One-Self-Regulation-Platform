@@ -1,0 +1,474 @@
+import express from 'express';
+import path from 'path';
+import fs from 'fs';
+import crypto from 'crypto';
+import dotenv from 'dotenv';
+import { createClient } from '@supabase/supabase-js';
+
+// Load environment variables
+dotenv.config();
+
+// Setup Express
+const app = express();
+const PORT = 3000;
+
+app.use(express.json({ limit: '10mb' }));
+
+// Database directory setup in the workspace root
+const DB_DIR = path.join(process.cwd(), 'data_db');
+if (!fs.existsSync(DB_DIR)) {
+  fs.mkdirSync(DB_DIR, { recursive: true });
+}
+
+const USERS_FILE = path.join(DB_DIR, 'users.json');
+
+// Interface for User DB
+interface UserRecord {
+  id: string;
+  username: string;
+  salt: string;
+  hash: string;
+  createdAt: string;
+}
+
+// Session store (In-memory, mapping token -> userId)
+const activeSessions = new Map<string, { userId: string; username: string; expiresAt: number }>();
+
+// ==================== SUPABASE CONFIGURATION ====================
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+
+const isSupabaseConfigured = !!(supabaseUrl && supabaseAnonKey);
+let supabase: ReturnType<typeof createClient> | null = null;
+let supabaseStatusError: string | null = null;
+
+if (isSupabaseConfigured) {
+  try {
+    supabase = createClient(supabaseUrl!, supabaseAnonKey!);
+    console.log('Supabase client initialized successfully!');
+  } catch (err: any) {
+    supabaseStatusError = err.message || 'Initialization failed';
+    console.error('Failed to initialize Supabase client:', err);
+  }
+} else {
+  console.log('Supabase credentials not found in env. Falling back to local file-based database.');
+}
+
+// Check if tables are available in Supabase
+async function checkSupabaseTables() {
+  if (!supabase) return;
+  try {
+    const { error } = await (supabase as any).from('users').select('id').limit(1);
+    if (error) {
+      if (error.code === '42P01') {
+        supabaseStatusError = 'tables_missing';
+        console.warn('⚠️ Supabase tables ("users" or "planners") do not exist. User needs to execute setup SQL.');
+      } else {
+        supabaseStatusError = error.message;
+        console.error('⚠️ Supabase connection error:', error.message);
+      }
+    } else {
+      console.log('✅ Supabase connection and tables verified successfully!');
+      supabaseStatusError = null;
+    }
+  } catch (err: any) {
+    supabaseStatusError = err.message || 'Verification failed';
+    console.error('⚠️ Failed to verify Supabase tables:', err);
+  }
+}
+
+// Read local users backup helper
+function readUsersLocal(): UserRecord[] {
+  try {
+    if (fs.existsSync(USERS_FILE)) {
+      const content = fs.readFileSync(USERS_FILE, 'utf8');
+      return JSON.parse(content) as UserRecord[];
+    }
+  } catch (err) {
+    console.error('Error reading local users file:', err);
+  }
+  return [];
+}
+
+// Write local users helper
+function writeUsersLocal(users: UserRecord[]): void {
+  try {
+    const tempPath = `${USERS_FILE}.tmp`;
+    fs.writeFileSync(tempPath, JSON.stringify(users, null, 2), 'utf8');
+    fs.renameSync(tempPath, USERS_FILE);
+  } catch (err) {
+    console.error('Error writing local users file:', err);
+  }
+}
+
+// Password helpers
+function hashPassword(password: string): { salt: string; hash: string } {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+  return { salt, hash };
+}
+
+function verifyPassword(password: string, salt: string, hash: string): boolean {
+  const verifyHash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+  return verifyHash === hash;
+}
+
+// --- Unified DB Wrapper for Users ---
+
+async function dbFindUserByUsername(username: string): Promise<UserRecord | null> {
+  const cleanUsername = username.trim().toLowerCase();
+  
+  if (supabase && supabaseStatusError !== 'tables_missing') {
+    try {
+      const { data, error } = await (supabase as any)
+        .from('users')
+        .select('*')
+        .ilike('username', cleanUsername);
+        
+      if (error) {
+        console.error('Supabase findUser error, falling back to local file:', error);
+      } else if (data && data.length > 0) {
+        const u = data[0];
+        return {
+          id: u.id,
+          username: u.username,
+          salt: u.salt,
+          hash: u.hash,
+          createdAt: u.created_at || u.createdAt
+        };
+      }
+    } catch (err) {
+      console.error('Supabase query exception, falling back to local file:', err);
+    }
+  }
+  
+  // Fallback
+  const users = readUsersLocal();
+  const user = users.find(u => u.username.toLowerCase() === cleanUsername);
+  return user || null;
+}
+
+async function dbCreateUser(user: UserRecord): Promise<boolean> {
+  if (supabase && supabaseStatusError !== 'tables_missing') {
+    try {
+      const { error } = await (supabase as any)
+        .from('users')
+        .insert([{
+          id: user.id,
+          username: user.username,
+          salt: user.salt,
+          hash: user.hash,
+          created_at: user.createdAt
+        }]);
+        
+      if (!error) {
+        return true;
+      }
+      console.error('Supabase createUser error, falling back to local file:', error);
+    } catch (err) {
+      console.error('Supabase insert failed, falling back to local file:', err);
+    }
+  }
+  
+  // Fallback
+  const users = readUsersLocal();
+  users.push(user);
+  writeUsersLocal(users);
+  return true;
+}
+
+// --- Unified DB Wrapper for Planners ---
+
+async function dbGetPlanner(userId: string): Promise<any | null> {
+  if (supabase && supabaseStatusError !== 'tables_missing') {
+    try {
+      const { data, error } = await (supabase as any)
+        .from('planners')
+        .select('data')
+        .eq('user_id', userId)
+        .single();
+        
+      if (error) {
+        if (error.code === 'PGRST116') { // Record not found
+          return null;
+        }
+        console.error('Supabase getPlanner error, falling back to local file:', error);
+      } else if (data) {
+        return data.data;
+      }
+    } catch (err) {
+      console.error('Supabase select planner exception, falling back to local file:', err);
+    }
+  }
+  
+  // Fallback
+  const userFile = path.join(DB_DIR, `planner_${userId}.json`);
+  if (fs.existsSync(userFile)) {
+    try {
+      const content = fs.readFileSync(userFile, 'utf8');
+      return JSON.parse(content);
+    } catch (e) {
+      console.error('Error reading local planner file:', e);
+    }
+  }
+  return null;
+}
+
+async function dbSavePlanner(userId: string, dataToSave: any): Promise<boolean> {
+  if (supabase && supabaseStatusError !== 'tables_missing') {
+    try {
+      const { error } = await (supabase as any)
+        .from('planners')
+        .upsert({
+          user_id: userId,
+          data: dataToSave,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id' });
+        
+      if (!error) {
+        return true;
+      }
+      console.error('Supabase savePlanner error, falling back to local file:', error);
+    } catch (err) {
+      console.error('Supabase upsert planner exception, falling back to local file:', err);
+    }
+  }
+  
+  // Fallback
+  try {
+    const userFile = path.join(DB_DIR, `planner_${userId}.json`);
+    const tempPath = `${userFile}.tmp`;
+    fs.writeFileSync(tempPath, JSON.stringify(dataToSave, null, 2), 'utf8');
+    fs.renameSync(tempPath, userFile);
+    return true;
+  } catch (err) {
+    console.error('Error saving local planner:', err);
+    return false;
+  }
+}
+
+// Auth Middleware
+function requireAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: '未登录或登录会话已过期' });
+  }
+
+  const token = authHeader.substring(7);
+  const session = activeSessions.get(token);
+
+  if (!session || session.expiresAt < Date.now()) {
+    if (session) {
+      activeSessions.delete(token);
+    }
+    return res.status(401).json({ error: '登录会话已过期，请重新登录' });
+  }
+
+  // Extend session expiry
+  session.expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
+  (req as any).userId = session.userId;
+  (req as any).username = session.username;
+  next();
+}
+
+// ==================== API ROUTES ====================
+
+// 0. DB Connection Status Endpoint
+app.get('/api/db-status', (req, res) => {
+  res.json({
+    isConfigured: isSupabaseConfigured,
+    dbType: (isSupabaseConfigured && supabaseStatusError !== 'tables_missing' && !supabaseStatusError) ? 'supabase' : 'local-file',
+    supabaseUrl: supabaseUrl ? `${supabaseUrl.substring(0, 15)}...` : null,
+    error: supabaseStatusError,
+    setupSql: `-- Create users table
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  username TEXT UNIQUE NOT NULL,
+  salt TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Create planners table
+CREATE TABLE IF NOT EXISTS planners (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  data JSONB NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);`
+  });
+});
+
+// 1. Register Endpoint
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const { username, password } = req.body;
+    if (!username || !password) {
+      return res.status(400).json({ error: '用户名和密码不能为空' });
+    }
+
+    const cleanUsername = String(username).trim();
+    if (cleanUsername.length < 2) {
+      return res.status(400).json({ error: '用户名长度至少为 2 个字符' });
+    }
+    if (String(password).length < 4) {
+      return res.status(400).json({ error: '密码长度至少为 4 个字符' });
+    }
+
+    const existingUser = await dbFindUserByUsername(cleanUsername);
+    if (existingUser) {
+      return res.status(400).json({ error: '用户名已被注册' });
+    }
+
+    const { salt, hash } = hashPassword(password);
+    const newUser: UserRecord = {
+      id: crypto.randomUUID(),
+      username: cleanUsername,
+      salt,
+      hash,
+      createdAt: new Date().toISOString()
+    };
+
+    await dbCreateUser(newUser);
+
+    return res.json({ success: true, message: '注册成功！' });
+  } catch (err: any) {
+    console.error('Registration error:', err);
+    return res.status(500).json({ error: '服务器内部错误，请稍后重试' });
+  }
+});
+
+// 2. Login Endpoint
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { username, password } = req.body;
+    if (!username || !password) {
+      return res.status(400).json({ error: '请输入用户名和密码' });
+    }
+
+    const cleanUsername = String(username).trim();
+    const user = await dbFindUserByUsername(cleanUsername);
+
+    if (!user || !verifyPassword(password, user.salt, user.hash)) {
+      return res.status(400).json({ error: '用户名或密码不正确' });
+    }
+
+    // Generate secure session token
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000; // 7 days
+
+    activeSessions.set(token, {
+      userId: user.id,
+      username: user.username,
+      expiresAt
+    });
+
+    return res.json({
+      success: true,
+      token,
+      user: {
+        id: user.id,
+        username: user.username
+      }
+    });
+  } catch (err: any) {
+    console.error('Login error:', err);
+    return res.status(500).json({ error: '服务器内部错误，请稍后重试' });
+  }
+});
+
+// 3. Current User Endpoint
+app.get('/api/auth/me', (req, res) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: '未登录' });
+  }
+
+  const token = authHeader.substring(7);
+  const session = activeSessions.get(token);
+
+  if (!session || session.expiresAt < Date.now()) {
+    return res.status(401).json({ error: '会话已过期' });
+  }
+
+  return res.json({
+    id: session.userId,
+    username: session.username
+  });
+});
+
+// 4. Logout Endpoint
+app.post('/api/auth/logout', (req, res) => {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.substring(7);
+    activeSessions.delete(token);
+  }
+  return res.json({ success: true });
+});
+
+// 5. Get Planner Data
+app.get('/api/planner', requireAuth, async (req, res) => {
+  try {
+    const userId = (req as any).userId;
+    const data = await dbGetPlanner(userId);
+
+    if (data) {
+      return res.json(data);
+    } else {
+      return res.json({ message: 'No stored data, default is recommended.' });
+    }
+  } catch (err: any) {
+    console.error('Error fetching planner data:', err);
+    return res.status(500).json({ error: '读取计划表数据失败' });
+  }
+});
+
+// 6. Save Planner Data
+app.post('/api/planner', requireAuth, async (req, res) => {
+  try {
+    const userId = (req as any).userId;
+    const dataToSave = req.body;
+
+    const success = await dbSavePlanner(userId, dataToSave);
+    if (success) {
+      return res.json({ success: true, message: '数据保存成功' });
+    } else {
+      return res.status(500).json({ error: '保存数据失败' });
+    }
+  } catch (err: any) {
+    console.error('Error saving planner data:', err);
+    return res.status(500).json({ error: '保存计划表数据失败' });
+  }
+});
+
+// ==================== VITE MIDDLEWARE SETUP ====================
+
+async function startServer() {
+  // Check Supabase connection and tables on boot
+  if (supabase) {
+    await checkSupabaseTables();
+  }
+
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa'
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.join(process.cwd(), 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server running at http://0.0.0.0:${PORT} in ${process.env.NODE_ENV || 'development'} mode`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Server failed to start:', err);
+});

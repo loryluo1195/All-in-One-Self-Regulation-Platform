@@ -1,0 +1,70 @@
+# Codex Project Notes
+
+This file is the first context file for future Codex sessions. Keep it short and update it whenever architecture, scripts, data contracts, or deployment flow changes.
+
+## Project
+
+- Name: 一体化日程自律管理
+- Purpose: personal self-discipline planner for yearly goals, monthly habits, weekly schedules, pomodoro focus, and review analytics.
+- Stack: React 19 + TypeScript + Vite + Tailwind CSS v4 on the frontend; Express + Node on the backend.
+- Main entry points:
+  - Frontend shell and app state: `src/App.tsx`
+  - Shared data contracts: `src/types.ts`
+  - Date/default data helpers: `src/utils.ts`
+  - Backend/API/storage: `server.ts`
+
+## Read Order For Future Work
+
+1. `AGENTS.md`
+2. `README.md`
+3. `docs/PROJECT_CONTEXT.md`
+4. Only then read the specific component or server file needed for the task.
+
+This order is meant to reduce token use. Do not reread every component unless the requested change touches that area.
+
+## Commands
+
+```bash
+npm install
+npm run dev
+npm run lint
+npm run build
+npm run start
+```
+
+`npm run dev` starts `server.ts` through `tsx` on port `3000`. The Express server mounts Vite middleware in development and serves `dist/` in production.
+
+## Data And Storage Rules
+
+- `AppPlannerData` in `src/types.ts` is the top-level saved object.
+- `src/App.tsx` owns top-level planner state and passes update callbacks to components.
+- Local browser backup key: `integration_planner_app_data_v1`.
+- Auth token key: `integration_planner_auth_token_v1`.
+- Backend stores users and planner data in Supabase when configured and usable.
+- If Supabase is missing or unavailable, backend falls back to local JSON files in `data_db/`.
+- Do not commit `.env*`, `data_db/`, `dist/`, `node_modules/`, or generated backups.
+
+## API Contract
+
+- `GET /api/db-status`: returns storage mode and Supabase setup SQL.
+- `POST /api/auth/register`: `{ username, password }`.
+- `POST /api/auth/login`: `{ username, password }`, returns `{ token, user }`.
+- `GET /api/auth/me`: requires `Authorization: Bearer <token>`.
+- `POST /api/auth/logout`: optional bearer token.
+- `GET /api/planner`: authenticated planner data.
+- `POST /api/planner`: authenticated full `AppPlannerData` replacement.
+
+## Change Discipline
+
+- Change `src/types.ts` first when persisted data shape changes.
+- Preserve compatibility with old localStorage/server JSON where possible.
+- Keep feature state centralized in `src/App.tsx` unless a component state is purely transient UI state.
+- After user-facing or data changes, run `npm run lint` and `npm run build`.
+- Update `CHANGELOG.md` for completed product changes. Documentation-only updates can be logged briefly.
+
+## Known Current Facts
+
+- There is no Git repository initialized in this folder at the time this file was added.
+- `.env.example` exists and documents `GEMINI_API_KEY`, `APP_URL`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY`.
+- `package.json` still uses the default package name `react-example`.
+- The app has Google AI Studio comments/imports, but current read did not find an active Gemini feature path in the app UI/API.
