@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   Play, 
   Pause, 
@@ -18,6 +18,7 @@ import { WeeklySchedule, PomodoroSession } from '../types';
 
 interface PomodoroTimerProps {
   weeklySchedule: WeeklySchedule;
+  selectedWeekStartDate: string;
   pomodoros: PomodoroSession[];
   onAddPomodoro: (eventName: string, durationMinutes: number) => void;
   onSwitchTab: (tab: 'annual' | 'monthly' | 'weekly' | 'pomodoro' | 'analysis') => void;
@@ -152,6 +153,7 @@ class SoundSynthesizer {
 
 export default function PomodoroTimer({
   weeklySchedule,
+  selectedWeekStartDate,
   pomodoros,
   onAddPomodoro,
   onSwitchTab,
@@ -179,19 +181,60 @@ export default function PomodoroTimer({
   const [showHelp, setShowHelp] = useState(false);
   const [showTipBanner, setShowTipBanner] = useState(true);
 
+  const todayDayIndex = useMemo(() => {
+    const start = new Date(`${selectedWeekStartDate}T12:00:00`);
+    const today = new Date();
+    today.setHours(12, 0, 0, 0);
+    const diff = Math.floor((today.getTime() - start.getTime()) / (24 * 60 * 60 * 1000));
+    return diff >= 0 && diff <= 6 ? diff : -1;
+  }, [selectedWeekStartDate]);
+
+  const todayEvents = useMemo(() => {
+    if (todayDayIndex < 0 || !weeklySchedule?.slots) {
+      return [];
+    }
+
+    const list: string[] = [];
+    Object.entries(weeklySchedule.slots).forEach(([key, slot]) => {
+      if (!key.startsWith(`day-${todayDayIndex}-slot-`)) return;
+      const text = slot?.text?.trim();
+      if (text && !list.includes(text)) {
+        list.push(text);
+      }
+    });
+    return list;
+  }, [todayDayIndex, weeklySchedule]);
+
+  const canStartTimer = todayEvents.length > 0;
+
   // Sync preset event name and auto start
   useEffect(() => {
     if (presetEventName) {
-      setSelectedEvent(presetEventName);
+      if (todayEvents.includes(presetEventName)) {
+        setSelectedEvent(presetEventName);
+      }
       if (autoStart) {
-        setIsActive(true);
-        setIsPaused(false);
+        if (todayEvents.includes(presetEventName)) {
+          setIsActive(true);
+          setIsPaused(false);
+        }
       }
       if (onClearPreset) {
         onClearPreset();
       }
     }
-  }, [presetEventName, autoStart, onClearPreset]);
+  }, [presetEventName, autoStart, onClearPreset, todayEvents]);
+
+  useEffect(() => {
+    if (todayEvents.length === 0) {
+      setSelectedEvent('今日暂无周计划事件');
+      return;
+    }
+
+    if (!todayEvents.includes(selectedEvent)) {
+      setSelectedEvent(todayEvents[0]);
+    }
+  }, [selectedEvent, todayEvents]);
 
   // Initialize synth
   useEffect(() => {
@@ -233,40 +276,9 @@ export default function PomodoroTimer({
     }
   }, [isActive, isPaused, soundType]);
 
-  // Compile list of events in weekly schedule
+  // Compile list of events for today's column in the current weekly schedule
   const getWeeklyEventsList = () => {
-    const list: string[] = [];
-    
-    // Add non-empty slot texts
-    if (weeklySchedule && weeklySchedule.slots) {
-      Object.values(weeklySchedule.slots).forEach(slot => {
-        if (slot && slot.text && slot.text.trim()) {
-          const t = slot.text.trim();
-          if (!list.includes(t)) {
-            list.push(t);
-          }
-        }
-      });
-    }
-
-    // Add weekly goals
-    if (weeklySchedule && weeklySchedule.goals) {
-      weeklySchedule.goals.forEach(goal => {
-        if (goal && goal.text && goal.text.trim()) {
-          const t = goal.text.trim();
-          if (!list.includes(t)) {
-            list.push(t);
-          }
-        }
-      });
-    }
-
-    // Default fallbacks if empty
-    if (list.length === 0) {
-      list.push('申论大作文精写', '行测错题集复盘', '申论名言金句背诵', '行测模考训练', '政治理论学习');
-    }
-
-    return list;
+    return todayEvents;
   };
 
   const handleTimerComplete = () => {
@@ -301,6 +313,7 @@ export default function PomodoroTimer({
   };
 
   const startTimer = () => {
+    if (!canStartTimer) return;
     setIsActive(true);
     setIsPaused(false);
   };
@@ -360,9 +373,10 @@ export default function PomodoroTimer({
 
   return (
     <div className="space-y-6 w-full" id="pomodoro-focus-panel">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_420px] gap-6 items-start" id="pomodoro-content-grid">
       
       {/* Top Banner Bar - Header with visual identity from Image 3 */}
-      <div className="bg-gradient-to-r from-teal-700 to-emerald-800 text-white p-6 rounded-3xl shadow-lg relative overflow-hidden flex items-center justify-between">
+      <div className="bg-gradient-to-r from-teal-700 to-emerald-800 text-white p-6 rounded-3xl shadow-lg relative overflow-hidden flex items-center justify-between xl:col-start-1 xl:row-start-1">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.1),transparent)] pointer-events-none" />
         <div>
           <div className="flex items-center gap-2">
@@ -386,11 +400,10 @@ export default function PomodoroTimer({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_460px] gap-6 items-start" id="pomodoro-content-grid">
       {/* Select focus event with dropdown */}
       <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-xs relative xl:col-start-2 xl:row-start-1" id="event-selector-card">
         <div className="space-y-1">
-          <label className="text-[10px] font-bold text-slate-400 block tracking-wider uppercase">当前专注关联事件</label>
+          <label className="text-[10px] font-bold text-slate-400 block tracking-wider uppercase">今日专注关联事件</label>
           <button
             onClick={() => setShowEventDropdown(!showEventDropdown)}
             className="w-full flex items-center justify-between py-2.5 px-4 bg-slate-50 hover:bg-slate-100/80 active:bg-slate-100 border border-slate-200/50 rounded-2xl text-left transition-all text-xs text-slate-700 font-bold"
@@ -399,15 +412,22 @@ export default function PomodoroTimer({
               <span className="w-2.5 h-2.5 rounded-full bg-teal-500 animate-pulse" />
               <span>{selectedEvent}</span>
             </div>
-            <span className="text-indigo-500 text-[11px] font-sans font-medium hover:underline">切换事件</span>
+            <span className="text-indigo-500 text-[11px] font-sans font-medium hover:underline">{canStartTimer ? '切换事件' : '暂无可选'}</span>
           </button>
+          <p className="text-[10px] text-slate-400 leading-relaxed">
+            仅读取当前周计划中今天这一列已填写的任务。
+          </p>
         </div>
 
         {/* Dropdown Options populated from weekly schedules */}
         {showEventDropdown && (
           <div className="absolute left-5 right-5 top-[82px] bg-white border border-slate-200/80 rounded-2xl shadow-xl z-40 max-h-56 overflow-y-auto p-2.5 space-y-1 animate-in fade-in slide-in-from-top-1 duration-150">
-            <div className="text-[10px] font-bold text-slate-400 px-3.5 py-1.5 border-b border-slate-50">本周计划内备考/打卡事件</div>
-            {getWeeklyEventsList().map((item, index) => (
+            <div className="text-[10px] font-bold text-slate-400 px-3.5 py-1.5 border-b border-slate-50">今日周计划内备考/打卡事件</div>
+            {getWeeklyEventsList().length === 0 ? (
+              <div className="px-3.5 py-4 text-xs text-slate-400 text-center">
+                今天的周计划格子还没有填写任务。
+              </div>
+            ) : getWeeklyEventsList().map((item, index) => (
               <button
                 key={index}
                 onClick={() => {
@@ -422,28 +442,12 @@ export default function PomodoroTimer({
                 <span className="truncate">{item}</span>
               </button>
             ))}
-            <div className="p-1 border-t border-slate-50 mt-1">
-              <input
-                type="text"
-                placeholder="✍️ 输入自定义事件..."
-                className="w-full bg-slate-50 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:bg-white focus:border-indigo-400 outline-hidden font-medium"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    const val = (e.target as HTMLInputElement).value.trim();
-                    if (val) {
-                      setSelectedEvent(val);
-                      setShowEventDropdown(false);
-                    }
-                  }
-                }}
-              />
-            </div>
           </div>
         )}
       </div>
 
       {/* Main Beautiful Clock Panel with Dial Ticks */}
-      <div className="bg-white p-8 xl:p-10 rounded-3xl border border-slate-100 shadow-xs flex flex-col items-center justify-center relative xl:col-start-1 xl:row-start-1 xl:row-span-3" id="pomodoro-clock-dial-panel">
+      <div className="bg-white p-8 xl:p-10 rounded-3xl border border-slate-100 shadow-xs flex flex-col items-center justify-center relative xl:col-start-1 xl:row-start-2 xl:row-span-3" id="pomodoro-clock-dial-panel">
         
         {/* Preset selections */}
         <div className="flex gap-1 bg-slate-100 p-1 rounded-2xl mb-8 w-fit z-10 relative">
@@ -543,10 +547,15 @@ export default function PomodoroTimer({
             {!isActive ? (
               <button
                 onClick={startTimer}
-                className="flex-1 py-4 bg-teal-600 hover:bg-teal-500 text-white font-bold rounded-2xl shadow-lg shadow-teal-600/10 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer text-sm"
+                disabled={!canStartTimer}
+                className={`flex-1 py-4 text-white font-bold rounded-2xl shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 text-sm ${
+                  canStartTimer
+                    ? 'bg-teal-600 hover:bg-teal-500 shadow-teal-600/10 cursor-pointer'
+                    : 'bg-slate-300 shadow-slate-200 cursor-not-allowed'
+                }`}
               >
                 <Play className="w-4 h-4 fill-white" />
-                <span>开始专注</span>
+                <span>{canStartTimer ? '开始专注' : '先填写今日周计划'}</span>
               </button>
             ) : isPaused ? (
               <button

@@ -42,7 +42,7 @@ const PASTEL_COLORS = [
   'border-l-purple-400 bg-purple-50/30',
   'border-l-blue-400 bg-blue-50/30',
   'border-l-cyan-400 bg-cyan-50/30',
-  'border-l-yellow-400 bg-yellow-50/30',
+  'border-l-yellow-400 bg-white',
   'border-l-pink-400 bg-pink-50/30'
 ];
 
@@ -276,7 +276,7 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
 
         {/* Timeline Canvas Box */}
         <div className="pb-6 overflow-hidden">
-          <div className="relative w-full min-w-0 h-[340px] px-4 xl:px-8 select-none" id="timeline-inner-line-container">
+          <div className="relative w-full min-w-0 h-[390px] px-4 xl:px-8 select-none" id="timeline-inner-line-container">
             
             {/* Start Diamond Node (◆) */}
             <div className="absolute left-[1.5%] top-[159px] text-slate-800 text-[20px] z-20">◆</div>

@@ -1021,6 +1021,7 @@ export default function App() {
         {activeTab === 'pomodoro' && (
           <PomodoroTimer
             weeklySchedule={activeWeeklyPlan}
+            selectedWeekStartDate={plannerData.selectedWeekStartDate}
             pomodoros={plannerData.pomodoros || []}
             onAddPomodoro={handleAddPomodoro}
             onSwitchTab={setActiveTab}
