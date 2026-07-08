@@ -14,6 +14,7 @@ interface WeeklyPlanProps {
   selectedWeekStartDate: string; // YYYY-MM-DD (a Monday)
   onNavigateWeek: (daysOffset: number) => void;
   onSelectDate: (dateStr: string) => void;
+  onStartPomodoroTask?: (taskName: string) => void;
   // Habit sync (Option A)
   monthPlans: Record<string, MonthPlan>;
   onToggleHabitCheck: (monthKey: string, habitId: string, dayNum: number) => void;
@@ -49,6 +50,7 @@ export default function WeeklyPlan({
   selectedWeekStartDate,
   onNavigateWeek,
   onSelectDate,
+  onStartPomodoroTask,
   monthPlans,
   onToggleHabitCheck
 }: WeeklyPlanProps) {
@@ -89,6 +91,13 @@ export default function WeeklyPlan({
   const [dragOverSlotId, setDragOverSlotId] = useState<string | null>(null);
 
   const mondayDate = parseDateString(selectedWeekStartDate);
+  const todayDayIndex = React.useMemo(() => {
+    const today = new Date();
+    today.setHours(12, 0, 0, 0);
+    const monday = new Date(`${selectedWeekStartDate}T12:00:00`);
+    const diff = Math.floor((today.getTime() - monday.getTime()) / (24 * 60 * 60 * 1000));
+    return diff >= 0 && diff <= 6 ? diff : -1;
+  }, [selectedWeekStartDate]);
 
   // Floating Pomodoro Timer States
   const [isFloatingTimerOpen, setIsFloatingTimerOpen] = useState(false);
@@ -147,6 +156,7 @@ export default function WeeklyPlan({
   }, [floatingTimerActive, floatingTimerSecs, floatingTimerMode, floatingTimerTask]);
 
   const handleStartFloatingTimer = (taskName: string) => {
+    onStartPomodoroTask?.(taskName);
     setFloatingTimerTask(taskName);
     setFloatingTimerSecs(25 * 60);
     setFloatingTimerMode('focus');
@@ -707,7 +717,7 @@ export default function WeeklyPlan({
                             )}
                           </div>
 
-                          {block.text && block.text.trim() && (
+                          {dIdx === todayDayIndex && block.text && block.text.trim() && (
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();

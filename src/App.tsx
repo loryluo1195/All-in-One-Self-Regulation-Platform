@@ -102,7 +102,6 @@ export default function App() {
   const handleStartPomoFromHabit = (habitName: string) => {
     setPomoPresetEvent(habitName);
     setPomoAutoStart(true);
-    setActiveTab('pomodoro');
     triggerToast(`🍅 已加载并启动自律习惯“${habitName}”的专属番茄钟！`);
   };
 
@@ -1013,12 +1012,13 @@ export default function App() {
             selectedWeekStartDate={plannerData.selectedWeekStartDate}
             onNavigateWeek={handleNavigateWeekSelection}
             onSelectDate={handleSelectArbitraryDate}
+            onStartPomodoroTask={handleStartPomoFromHabit}
             monthPlans={plannerData.monthlyPlans}
             onToggleHabitCheck={handleToggleHabitCheckFromWeek}
           />
         )}
 
-        {activeTab === 'pomodoro' && (
+        <div className={activeTab === 'pomodoro' ? 'block' : 'hidden'} aria-hidden={activeTab !== 'pomodoro'}>
           <PomodoroTimer
             weeklySchedule={activeWeeklyPlan}
             selectedWeekStartDate={plannerData.selectedWeekStartDate}
@@ -1032,7 +1032,7 @@ export default function App() {
               setPomoAutoStart(false);
             }}
           />
-        )}
+        </div>
 
         {activeTab === 'analysis' && (
           <DataAnalysis
