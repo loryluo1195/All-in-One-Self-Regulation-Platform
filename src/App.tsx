@@ -1005,7 +1005,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'weekly' && (
+        <div className={activeTab === 'weekly' ? 'block' : 'hidden'} aria-hidden={activeTab !== 'weekly'}>
           <WeeklyPlan
             weeklySchedule={activeWeeklyPlan}
             onUpdateSchedule={handleUpdateActiveWeeklySchedule}
@@ -1016,7 +1016,7 @@ export default function App() {
             monthPlans={plannerData.monthlyPlans}
             onToggleHabitCheck={handleToggleHabitCheckFromWeek}
           />
-        )}
+        </div>
 
         <div className={activeTab === 'pomodoro' ? 'block' : 'hidden'} aria-hidden={activeTab !== 'pomodoro'}>
           <PomodoroTimer

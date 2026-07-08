@@ -170,6 +170,7 @@ export default function PomodoroTimer({
   const [timeLeft, setTimeLeft] = useState<number>(25 * 60);
   const [isActive, setIsActive] = useState<boolean>(false);
   const [isPaused, setIsPaused] = useState<boolean>(false);
+  const [timerEndsAt, setTimerEndsAt] = useState<number | null>(null);
   const [presetMinutes, setPresetMinutes] = useState<number>(25);
 
   // Sound sound effects
@@ -217,6 +218,10 @@ export default function PomodoroTimer({
         if (todayEvents.includes(presetEventName)) {
           setIsActive(true);
           setIsPaused(false);
+          setPresetMinutes(25);
+          setDuration(25 * 60);
+          setTimeLeft(25 * 60);
+          setTimerEndsAt(Date.now() + 25 * 60 * 1000);
         }
       }
       if (onClearPreset) {
@@ -249,21 +254,23 @@ export default function PomodoroTimer({
   // Sync Timer countdown
   useEffect(() => {
     let timer: any = null;
-    if (isActive && !isPaused && timeLeft > 0) {
+    if (isActive && !isPaused && timerEndsAt) {
+      const syncRemaining = () => {
+        const remaining = Math.max(0, Math.ceil((timerEndsAt - Date.now()) / 1000));
+        setTimeLeft(remaining);
+        if (remaining <= 0) {
+          handleTimerComplete();
+        }
+      };
+      syncRemaining();
       timer = setInterval(() => {
-        setTimeLeft(prev => {
-          if (prev <= 1) {
-            handleTimerComplete();
-            return 0;
-          }
-          return prev - 1;
-        });
+        syncRemaining();
       }, 1000);
     }
     return () => {
       if (timer) clearInterval(timer);
     };
-  }, [isActive, isPaused, timeLeft]);
+  }, [isActive, isPaused, timerEndsAt]);
 
   // Sync synthesized sounds when active state or sound type changes
   useEffect(() => {
@@ -284,6 +291,7 @@ export default function PomodoroTimer({
   const handleTimerComplete = () => {
     setIsActive(false);
     setIsPaused(false);
+    setTimerEndsAt(null);
     if (synthRef.current) {
       synthRef.current.stop();
     }
@@ -314,21 +322,25 @@ export default function PomodoroTimer({
 
   const startTimer = () => {
     if (!canStartTimer) return;
+    setTimerEndsAt(Date.now() + timeLeft * 1000);
     setIsActive(true);
     setIsPaused(false);
   };
 
   const pauseTimer = () => {
     setIsPaused(true);
+    setTimerEndsAt(null);
   };
 
   const resumeTimer = () => {
+    setTimerEndsAt(Date.now() + timeLeft * 1000);
     setIsPaused(false);
   };
 
   const resetTimer = () => {
     setIsActive(false);
     setIsPaused(false);
+    setTimerEndsAt(null);
     setTimeLeft(duration);
     if (synthRef.current) {
       synthRef.current.stop();
@@ -341,6 +353,7 @@ export default function PomodoroTimer({
     setTimeLeft(mins * 60);
     setIsActive(false);
     setIsPaused(false);
+    setTimerEndsAt(null);
     if (synthRef.current) {
       synthRef.current.stop();
     }
@@ -350,9 +363,11 @@ export default function PomodoroTimer({
   const handleDebugSkip = () => {
     if (!isActive) {
       setIsActive(true);
+      setIsPaused(false);
     }
     // Set time left to 3 seconds for quick finish demo
     setTimeLeft(3);
+    setTimerEndsAt(Date.now() + 3000);
   };
 
   const formatTime = (seconds: number) => {

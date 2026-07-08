@@ -103,6 +103,7 @@ export default function WeeklyPlan({
   const [isFloatingTimerOpen, setIsFloatingTimerOpen] = useState(false);
   const [floatingTimerSecs, setFloatingTimerSecs] = useState(25 * 60); // 25 mins default
   const [floatingTimerActive, setFloatingTimerActive] = useState(false);
+  const [floatingTimerEndsAt, setFloatingTimerEndsAt] = useState<number | null>(null);
   const [floatingTimerMode, setFloatingTimerMode] = useState<'focus' | 'break'>('focus');
   const [floatingTimerTask, setFloatingTimerTask] = useState('');
   const [isFloatingTimerMinimized, setIsFloatingTimerMinimized] = useState(false);
@@ -110,11 +111,20 @@ export default function WeeklyPlan({
   // Timer tick effect
   React.useEffect(() => {
     let timerId: any = null;
-    if (floatingTimerActive && floatingTimerSecs > 0) {
+    if (floatingTimerActive && floatingTimerEndsAt) {
+      const syncRemaining = () => {
+        const remaining = Math.max(0, Math.ceil((floatingTimerEndsAt - Date.now()) / 1000));
+        setFloatingTimerSecs(remaining);
+        if (remaining <= 0) {
+          setFloatingTimerActive(false);
+          setFloatingTimerEndsAt(null);
+        }
+      };
+      syncRemaining();
       timerId = setInterval(() => {
-        setFloatingTimerSecs(s => s - 1);
+        syncRemaining();
       }, 1000);
-    } else if (floatingTimerSecs === 0 && floatingTimerActive) {
+    } else if (floatingTimerSecs === 0 && !floatingTimerActive) {
       // Alarm Beep
       try {
         const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
@@ -148,17 +158,17 @@ export default function WeeklyPlan({
         setFloatingTimerMode('focus');
         setFloatingTimerSecs(25 * 60); // 25 mins focus
       }
-      setFloatingTimerActive(false);
     }
     return () => {
       if (timerId) clearInterval(timerId);
     };
-  }, [floatingTimerActive, floatingTimerSecs, floatingTimerMode, floatingTimerTask]);
+  }, [floatingTimerActive, floatingTimerEndsAt, floatingTimerSecs, floatingTimerMode, floatingTimerTask]);
 
   const handleStartFloatingTimer = (taskName: string) => {
     onStartPomodoroTask?.(taskName);
     setFloatingTimerTask(taskName);
     setFloatingTimerSecs(25 * 60);
+    setFloatingTimerEndsAt(Date.now() + 25 * 60 * 1000);
     setFloatingTimerMode('focus');
     setFloatingTimerActive(true);
     setIsFloatingTimerOpen(true);
@@ -437,6 +447,21 @@ export default function WeeklyPlan({
     });
   };
 
+  const handleClearDayColumn = (dayIdx: number) => {
+    const updatedSlots = { ...weeklySchedule.slots };
+    timeSlots.forEach(slot => {
+      updatedSlots[`day-${dayIdx}-slot-${slot.id}`] = {
+        text: '',
+        status: 'pending'
+      };
+    });
+
+    onUpdateSchedule({
+      ...weeklySchedule,
+      slots: updatedSlots
+    });
+  };
+
   return (
     <div className="space-y-6" id="weekly-plan-panel">
       {/* Week Navigator */}
@@ -524,9 +549,21 @@ export default function WeeklyPlan({
                 return (
                   <div
                     key={idx}
-                    className={`p-2.5 rounded-xl border text-center font-sans shadow-sm flex flex-col items-center justify-center gap-0.5 w-full min-w-0 ${WEEKDAY_HEADER_COLORS[idx]}`}
+                    className={`p-2.5 rounded-xl border text-center font-sans shadow-sm flex flex-col items-center justify-center gap-0.5 w-full min-w-0 relative group ${WEEKDAY_HEADER_COLORS[idx]}`}
                     id={`day-header-${idx}`}
                   >
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleClearDayColumn(idx);
+                      }}
+                      className="absolute right-1.5 top-1.5 p-1 rounded-md text-white/70 hover:text-white hover:bg-white/15 opacity-70 group-hover:opacity-100 transition-all cursor-pointer"
+                      title={`清空${WEEKDAYS_CN[idx]}的所有计划内容`}
+                      id={`clear-day-${idx}`}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
                     <span className="text-[11px] font-mono tracking-wide opacity-90">{dayLabelStr}</span>
                     <span className="text-xs font-bold">{WEEKDAYS_CN[idx]}</span>
                   </div>
@@ -1092,6 +1129,7 @@ export default function WeeklyPlan({
                       e.stopPropagation();
                       setIsFloatingTimerOpen(false);
                       setFloatingTimerActive(false);
+                      setFloatingTimerEndsAt(null);
                     }}
                     className="p-1 hover:bg-slate-800 rounded text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
                     title="关闭"
@@ -1127,6 +1165,7 @@ export default function WeeklyPlan({
                       setFloatingTimerMode('focus');
                       setFloatingTimerSecs(25 * 60);
                       setFloatingTimerActive(false);
+                      setFloatingTimerEndsAt(null);
                     }}
                     className={`text-[9px] px-2 py-0.5 rounded-full font-bold transition-all cursor-pointer ${
                       floatingTimerMode === 'focus' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' : 'bg-slate-800 text-slate-400'
@@ -1140,6 +1179,7 @@ export default function WeeklyPlan({
                       setFloatingTimerMode('break');
                       setFloatingTimerSecs(5 * 60);
                       setFloatingTimerActive(false);
+                      setFloatingTimerEndsAt(null);
                     }}
                     className={`text-[9px] px-2 py-0.5 rounded-full font-bold transition-all cursor-pointer ${
                       floatingTimerMode === 'break' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-slate-800 text-slate-400'
@@ -1153,7 +1193,15 @@ export default function WeeklyPlan({
               {/* Controls */}
               <div className="flex gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
                 <button
-                  onClick={() => setFloatingTimerActive(!floatingTimerActive)}
+                  onClick={() => {
+                    if (floatingTimerActive) {
+                      setFloatingTimerActive(false);
+                      setFloatingTimerEndsAt(null);
+                    } else {
+                      setFloatingTimerEndsAt(Date.now() + floatingTimerSecs * 1000);
+                      setFloatingTimerActive(true);
+                    }
+                  }}
                   className={`flex-1 py-1.5 rounded-xl font-sans font-bold text-xs cursor-pointer transition-all ${
                     floatingTimerActive 
                       ? 'bg-amber-500 hover:bg-amber-600 text-slate-950' 
@@ -1165,6 +1213,7 @@ export default function WeeklyPlan({
                 <button
                   onClick={() => {
                     setFloatingTimerActive(false);
+                    setFloatingTimerEndsAt(null);
                     setFloatingTimerSecs(floatingTimerMode === 'focus' ? 25 * 60 : 5 * 60);
                   }}
                   className="px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-bold text-xs transition-colors cursor-pointer flex items-center justify-center border border-slate-700"
