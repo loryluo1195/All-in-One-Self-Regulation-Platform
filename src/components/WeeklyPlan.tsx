@@ -564,7 +564,7 @@ export default function WeeklyPlan({
                       </div>
                       
                       {/* Habit Association Select & Delete Button Row */}
-                      <div className="w-full px-1.5 pl-2 flex items-center gap-1 relative z-10" onDragStart={(e) => e.stopPropagation()}>
+                      <div className="w-full px-1 flex items-center justify-center gap-1 relative z-10" onDragStart={(e) => e.stopPropagation()}>
                         <select
                           value={slot.associatedHabitId || ''}
                           onChange={(e) => {
@@ -577,7 +577,7 @@ export default function WeeklyPlan({
                               timeSlots: updatedSlots
                             });
                           }}
-                          className="text-[9px] flex-1 bg-slate-100/80 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 rounded-lg px-1 py-0.5 text-slate-500 hover:text-indigo-700 transition-colors focus:outline-hidden cursor-pointer truncate font-semibold"
+                          className="text-[9px] w-[78px] bg-slate-100/80 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 rounded-lg px-1 py-0.5 text-slate-500 hover:text-indigo-700 transition-colors focus:outline-hidden cursor-pointer truncate font-semibold"
                           title="关联月自律打卡习惯"
                         >
                           <option value="">🔗 关联月习惯</option>
@@ -589,7 +589,7 @@ export default function WeeklyPlan({
                         </select>
                         <button
                           onClick={() => handleDeleteSlot(slot.id)}
-                          className="p-1 text-slate-350 hover:text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors flex-shrink-0"
+                          className="p-1 text-slate-350 hover:text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors absolute right-0.5 top-1/2 -translate-y-1/2"
                           title={`删除这一行 (${slot.timeRange})`}
                           id={`delete-slot-${slot.id}`}
                         >
@@ -653,20 +653,8 @@ export default function WeeklyPlan({
                               )}
                             </span>
                             
-                            {/* Action Buttons: Pomodoro Icon + Checkbox status action */}
+                            {/* Action Button: Checkbox status action */}
                             <div className="flex items-center gap-1 flex-shrink-0">
-                              {block.text && block.text.trim() && (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleStartFloatingTimer(block.text);
-                                  }}
-                                  className="p-1 hover:bg-rose-50 text-rose-500 hover:text-rose-600 rounded-md transition-colors cursor-pointer flex items-center justify-center border border-rose-100 bg-rose-50/50"
-                                  title="🍅 立即为此自律任务开启悬浮番茄钟"
-                                >
-                                  <Timer className="w-3 h-3" />
-                                </button>
-                              )}
                               <button
                                 onClick={(e) => handleToggleCellStatus(dIdx, firstSlot.id, e)}
                                 className="p-0.5 hover:bg-slate-100/60 rounded-sm cursor-pointer transition-colors"
@@ -685,7 +673,7 @@ export default function WeeklyPlan({
                           </div>
 
                           {/* Task text area */}
-                          <div className={`flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 flex flex-col ${block.text ? 'justify-start' : 'justify-center'}`}>
+                          <div className={`flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 pb-7 flex flex-col ${block.text ? 'justify-start' : 'justify-center'}`}>
                             {isEditing ? (
                               <textarea
                                 value={editCellText}
@@ -706,15 +694,31 @@ export default function WeeklyPlan({
                                 <p className={`text-xs font-sans font-normal leading-normal whitespace-pre-wrap break-all ${block.text ? '' : 'text-center'} ${textStyle}`}>
                                   {block.text || <span className="text-slate-300 italic">空闲安排 / 备考</span>}
                                 </p>
-                                {associatedHabit && (
-                                  <div className="mt-1.5 flex items-center gap-1 text-[9px] font-sans font-bold text-indigo-600 bg-indigo-50/50 border border-indigo-150 rounded-md px-1.5 py-0.5 w-fit max-w-full truncate select-none" title={`关联习惯: ${associatedHabit.name}`}>
-                                    <Link className="w-2.5 h-2.5 text-indigo-500 shrink-0" strokeWidth={2.5} />
-                                    <span className="truncate">{associatedHabit.name}</span>
-                                  </div>
-                                )}
                               </>
                             )}
                           </div>
+
+                          <div className="absolute left-3 bottom-3 right-9 flex items-center justify-start min-h-[18px] pointer-events-none">
+                            {associatedHabit && (
+                              <div className="flex items-center gap-1 text-[9px] font-sans font-bold text-indigo-600 bg-indigo-50/50 border border-indigo-150 rounded-md px-1.5 py-0.5 w-fit max-w-full truncate select-none" title={`关联习惯: ${associatedHabit.name}`}>
+                                <Link className="w-2.5 h-2.5 text-indigo-500 shrink-0" strokeWidth={2.5} />
+                                <span className="truncate">{associatedHabit.name}</span>
+                              </div>
+                            )}
+                          </div>
+
+                          {block.text && block.text.trim() && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleStartFloatingTimer(block.text);
+                              }}
+                              className="absolute right-3 bottom-3 p-1 hover:bg-rose-50 text-rose-500 hover:text-rose-600 rounded-md transition-colors cursor-pointer flex items-center justify-center border border-rose-100 bg-rose-50/50 z-10"
+                              title="🍅 立即为此自律任务开启悬浮番茄钟"
+                            >
+                              <Timer className="w-3 h-3" />
+                            </button>
+                          )}
                         </div>
                       );
                     })}
