@@ -40,7 +40,7 @@ const WEEKDAY_CARD_COLORS = [
 ];
 
 const TIMETABLE_GRID_STYLE = {
-  gridTemplateColumns: '118px repeat(7, 126px)'
+  gridTemplateColumns: '110px repeat(7, 114px)'
 };
 
 export default function WeeklyPlan({
