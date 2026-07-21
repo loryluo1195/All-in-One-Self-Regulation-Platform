@@ -30,9 +30,11 @@ npm run dev
 npm run lint
 npm run build
 npm run start
+npm run admin:reset-password -- <用户名> <新密码>
 ```
 
 `npm run dev` starts `server.ts` through `tsx`. The default port is `3000`; use `PORT=3001 npm run dev` when `3000` is occupied. The Express server mounts Vite middleware in development and serves `dist/` in production.
+`npm run admin:reset-password -- <用户名> <新密码>` runs a local CLI admin tool that resets a user's password with the same PBKDF2/SHA512 hashing as the app login flow. It updates Supabase when configured and the local JSON backup when the user exists there.
 
 ## Data And Storage Rules
 

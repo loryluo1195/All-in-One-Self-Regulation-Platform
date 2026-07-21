@@ -29,7 +29,10 @@ npm run dev      # 本地开发，启动 Express + Vite
 npm run lint     # TypeScript 检查
 npm run build    # 生产构建，输出 dist/
 npm run start    # 运行生产构建产物
+npm run admin:reset-password -- <用户名> <新密码>  # 本地管理员重置用户密码
 ```
+
+管理员重置密码工具会使用与登录接口相同的 PBKDF2/SHA512 哈希算法。配置了 Supabase 时会更新 Supabase 用户表；如果本地 `data_db/users.json` 中也存在该用户，会同步更新本地备份。
 
 ## 文档入口
 

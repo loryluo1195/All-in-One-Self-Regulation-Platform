@@ -25,7 +25,8 @@ import {
   Copy,
   Check,
   Timer,
-  BarChart2
+  BarChart2,
+  ChevronLeft
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AppPlannerData, AnnualGoals, MonthPlan, WeeklySchedule, PomodoroSession } from './types';
@@ -451,6 +452,61 @@ export default function App() {
     triggerSave(updated);
   };
 
+  const handleCopyCurrentWeekToNextWeek = () => {
+    const sourceSchedule = getActiveWeeklyPlan();
+    const currentDate = new Date(plannerData.selectedWeekStartDate + 'T12:00:00');
+    currentDate.setDate(currentDate.getDate() + 7);
+    const nextWeekStartDate = formatDate(getMonday(currentDate));
+    const nextWeekKey = `week-${nextWeekStartDate}`;
+    const existingNextWeek = plannerData.weeklyPlans[nextWeekKey];
+    const hasExistingNextWeekContent = !!existingNextWeek && (
+      (existingNextWeek.goals || []).length > 0 ||
+      !!existingNextWeek.timeSlots ||
+      (Object.values(existingNextWeek.slots || {}) as Array<WeeklySchedule['slots'][string]>).some(cell => {
+        const text = (cell?.text || '').trim();
+        return !!text || cell?.status === 'completed' || cell?.status === 'cancelled';
+      })
+    );
+
+    if (
+      hasExistingNextWeekContent &&
+      !window.confirm('下一周已有计划内容，是否覆盖为当前周模板？')
+    ) {
+      return;
+    }
+
+    const copiedSlots: WeeklySchedule['slots'] = {};
+    Object.entries(sourceSchedule.slots || {}).forEach(([key, cell]) => {
+      copiedSlots[key] = {
+        text: cell.text,
+        status: 'pending'
+      };
+    });
+
+    const copiedSchedule: WeeklySchedule = {
+      slots: copiedSlots,
+      goals: (sourceSchedule.goals || []).map(goal => ({
+        ...goal,
+        id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        completed: false
+      }))
+    };
+
+    if (sourceSchedule.timeSlots) {
+      copiedSchedule.timeSlots = sourceSchedule.timeSlots.map(slot => ({ ...slot }));
+    }
+
+    const updated = {
+      ...plannerData,
+      weeklyPlans: {
+        ...plannerData.weeklyPlans,
+        [nextWeekKey]: copiedSchedule
+      }
+    };
+    triggerSave(updated);
+    triggerToast(`已将本周计划复制到下一周：${nextWeekStartDate}`);
+  };
+
   // Week navigation calculator
   const handleNavigateWeekSelection = (daysOffset: number) => {
     const currentDate = new Date(plannerData.selectedWeekStartDate + 'T12:00:00'); // avoid timezone shifts
@@ -603,172 +659,217 @@ export default function App() {
   // If user is not logged in, show the Auth Page (Login & Register website style!)
   if (!user) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4 antialiased selection:bg-indigo-500 selection:text-white relative overflow-hidden">
-        
-        {/* Abstract beautiful backdrop lights */}
-        <div className="absolute w-[500px] h-[500px] bg-indigo-600/10 blur-[120px] rounded-full -top-40 -left-20 pointer-events-none" />
-        <div className="absolute w-[500px] h-[500px] bg-emerald-600/5 blur-[120px] rounded-full -bottom-40 -right-20 pointer-events-none" />
-
-        <div className="w-full max-w-md relative z-10" id="auth-card-container">
-          
-          {/* Header branding */}
-          <div className="text-center mb-8 flex flex-col items-center">
-            <div className="p-3.5 bg-indigo-600 rounded-2xl shadow-xl shadow-indigo-600/20 mb-4 animate-pulse">
-              <Clock className="w-8 h-8 text-white" />
-            </div>
-            <h1 className="text-2xl font-sans font-black tracking-tight text-white">一体化日程自律管理</h1>
-            <p className="text-xs text-slate-400 mt-2 max-w-xs">
-              欢迎访问一体化自律平台。请登录您的备考账号，以多端同步及安全保存您的年、月、周自律大计划。
-            </p>
-          </div>
-
-          {/* Form Card */}
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl relative overflow-hidden">
-            
-            {/* View switcher Tabs */}
-            <div className="grid grid-cols-3 gap-1 bg-slate-950 p-1.5 rounded-2xl mb-6">
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthView('login');
-                  setAuthError(null);
-                  setAuthPassword('');
-                  setAuthNewPassword('');
-                }}
-                className={`flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
-                  authView === 'login'
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                用户登录
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthView('register');
-                  setAuthError(null);
-                  setAuthPassword('');
-                  setAuthNewPassword('');
-                }}
-                className={`flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
-                  authView === 'register'
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                新建账号
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthView('change-password');
-                  setAuthError(null);
-                  setAuthPassword('');
-                  setAuthNewPassword('');
-                }}
-                className={`flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
-                  authView === 'change-password'
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                修改密码
-              </button>
-            </div>
-
-            {/* Error banner */}
-            {authError && (
-              <div className="mb-5 bg-rose-500/10 border border-rose-500/20 text-rose-300 p-3.5 rounded-2xl text-xs flex items-start gap-2.5 animate-in fade-in slide-in-from-top-1 duration-150">
-                <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{authError}</span>
+      <div className="min-h-screen bg-slate-950 antialiased selection:bg-indigo-500 selection:text-white">
+        <div className="min-h-screen w-full max-w-6xl mx-auto px-6 py-10 lg:px-10 flex items-center">
+          <div className="grid w-full grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-10 lg:gap-14 items-center">
+            <section className="text-white text-left space-y-8">
+              <div className="space-y-4 max-w-xl">
+                <h1 className="text-4xl lg:text-5xl font-sans font-black tracking-tight leading-tight">
+                  一体化日程自律管理
+                </h1>
+                <p className="text-sm lg:text-base text-slate-400 leading-7 font-medium">
+                  统一管理年度目标、月度习惯、周计划和番茄专注记录。登录后可跨设备同步你的长期自律计划与复盘数据。
+                </p>
               </div>
-            )}
 
-            <form onSubmit={handleAuthSubmit} className="space-y-4">
-              {/* Username Input */}
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-slate-400 block tracking-wider uppercase">登录用户名</label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={authUsername}
-                    onChange={(e) => setAuthUsername(e.target.value)}
-                    placeholder="请输入用户名"
-                    required
-                    className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-xl pl-10 pr-4 py-3 outline-hidden focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition-all font-sans"
-                  />
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-xl">
+                <div className="border border-white/10 bg-white/[0.03] rounded-2xl p-4">
+                  <p className="text-2xl font-black text-white">年</p>
+                  <p className="text-[11px] text-slate-500 font-bold mt-1">目标拆解</p>
+                </div>
+                <div className="border border-white/10 bg-white/[0.03] rounded-2xl p-4">
+                  <p className="text-2xl font-black text-white">月</p>
+                  <p className="text-[11px] text-slate-500 font-bold mt-1">习惯打卡</p>
+                </div>
+                <div className="border border-white/10 bg-white/[0.03] rounded-2xl p-4">
+                  <p className="text-2xl font-black text-white">周</p>
+                  <p className="text-[11px] text-slate-500 font-bold mt-1">日程执行</p>
+                </div>
+                <div className="border border-white/10 bg-white/[0.03] rounded-2xl p-4">
+                  <p className="text-2xl font-black text-white">番茄</p>
+                  <p className="text-[11px] text-slate-500 font-bold mt-1">专注复盘</p>
                 </div>
               </div>
+            </section>
 
-              {/* Password Input */}
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-slate-400 block tracking-wider uppercase">
-                  {authView === 'change-password' ? '当前旧密码' : '安全登录密码'}
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    value={authPassword}
-                    onChange={(e) => setAuthPassword(e.target.value)}
-                    placeholder={authView === 'change-password' ? '请输入当前旧密码' : '请输入安全密码'}
-                    required
-                    className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-xl pl-10 pr-4 py-3 outline-hidden focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition-all font-sans"
-                  />
-                </div>
+            <div className="w-full max-w-lg lg:justify-self-end" id="auth-card-container">
+              <div className="mb-6 text-left lg:text-center">
+                <h2 className="text-2xl font-sans font-black tracking-tight text-white">
+                  {authView === 'change-password' ? '修改账号密码' : '欢迎回来'}
+                </h2>
+                <p className="text-xs text-slate-500 mt-2">
+                  {authView === 'change-password'
+                    ? '验证旧密码后设置新的登录密码。'
+                    : '请登录或创建账号，继续同步保存你的自律计划。'}
+                </p>
               </div>
 
-              {authView === 'change-password' && (
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-slate-400 block tracking-wider uppercase">新的登录密码</label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="password"
-                      value={authNewPassword}
-                      onChange={(e) => setAuthNewPassword(e.target.value)}
-                      placeholder="请输入新密码"
-                      required
-                      minLength={4}
-                      className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-xl pl-10 pr-4 py-3 outline-hidden focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition-all font-sans"
-                    />
+              {/* Form Card */}
+              <div className="bg-slate-900 border border-slate-800 rounded-3xl p-7 lg:p-8 shadow-2xl relative overflow-hidden">
+                
+                {/* View switcher Tabs */}
+                {authView !== 'change-password' ? (
+                  <div className="grid grid-cols-2 gap-1 bg-slate-950 p-1.5 rounded-2xl mb-7">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthView('login');
+                        setAuthError(null);
+                        setAuthPassword('');
+                        setAuthNewPassword('');
+                      }}
+                      className={`flex-1 py-3 text-sm font-semibold rounded-xl transition-all cursor-pointer ${
+                        authView === 'login'
+                          ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      用户登录
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthView('register');
+                        setAuthError(null);
+                        setAuthPassword('');
+                        setAuthNewPassword('');
+                      }}
+                      className={`flex-1 py-3 text-sm font-semibold rounded-xl transition-all cursor-pointer ${
+                        authView === 'register'
+                          ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      新建账号
+                    </button>
                   </div>
-                </div>
-              )}
-
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={authSubmitting}
-                className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl text-xs shadow-lg shadow-indigo-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed mt-6"
-              >
-                {authSubmitting ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>正在进行身份认证...</span>
-                  </>
                 ) : (
-                  <>
-                    <LogIn className="w-4 h-4" />
-                    <span>
-                      {authView === 'login'
-                        ? '立即安全登录'
-                        : authView === 'register'
-                          ? '创建新账号并加入'
-                          : '确认修改密码'}
-                    </span>
-                  </>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthView('login');
+                      setAuthError(null);
+                      setAuthPassword('');
+                      setAuthNewPassword('');
+                    }}
+                    className="mb-6 inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    返回用户登录
+                  </button>
                 )}
-              </button>
-            </form>
-          </div>
 
-          {/* Prompt footer */}
-          <p className="text-center text-[11px] text-slate-500 mt-6 font-mono">
-            Secure Backend Connection • Verified SHA512 encryption
-          </p>
+                {/* Error banner */}
+                {authError && (
+                  <div className="mb-5 bg-rose-500/10 border border-rose-500/20 text-rose-300 p-3.5 rounded-2xl text-xs flex items-start gap-2.5 animate-in fade-in slide-in-from-top-1 duration-150">
+                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{authError}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleAuthSubmit} className="space-y-4">
+                  {/* Username Input */}
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold text-slate-400 block tracking-wider uppercase">登录用户名</label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={authUsername}
+                        onChange={(e) => setAuthUsername(e.target.value)}
+                        placeholder="请输入用户名"
+                        required
+                        className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-sm rounded-xl pl-10 pr-4 py-3.5 outline-hidden focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition-all font-sans"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Password Input */}
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold text-slate-400 block tracking-wider uppercase">
+                      {authView === 'change-password' ? '当前旧密码' : '安全登录密码'}
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="password"
+                        value={authPassword}
+                        onChange={(e) => setAuthPassword(e.target.value)}
+                        placeholder={authView === 'change-password' ? '请输入当前旧密码' : '请输入安全密码'}
+                        required
+                        className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-sm rounded-xl pl-10 pr-4 py-3.5 outline-hidden focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition-all font-sans"
+                      />
+                    </div>
+                  </div>
+
+                  {authView === 'change-password' && (
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-bold text-slate-400 block tracking-wider uppercase">新的登录密码</label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="password"
+                          value={authNewPassword}
+                          onChange={(e) => setAuthNewPassword(e.target.value)}
+                          placeholder="请输入新密码"
+                          required
+                          minLength={4}
+                          className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-sm rounded-xl pl-10 pr-4 py-3.5 outline-hidden focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition-all font-sans"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Submit Button */}
+                  <button
+                    type="submit"
+                    disabled={authSubmitting}
+                    className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl text-sm shadow-lg shadow-indigo-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed mt-6"
+                  >
+                    {authSubmitting ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>正在进行身份认证...</span>
+                      </>
+                    ) : (
+                      <>
+                        <LogIn className="w-4 h-4" />
+                        <span>
+                          {authView === 'login'
+                            ? '立即安全登录'
+                            : authView === 'register'
+                              ? '创建新账号并加入'
+                              : '确认修改密码'}
+                        </span>
+                      </>
+                    )}
+                  </button>
+
+                  {authView === 'login' && (
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthView('change-password');
+                          setAuthError(null);
+                          setAuthPassword('');
+                          setAuthNewPassword('');
+                        }}
+                        className="text-xs font-bold text-slate-500 hover:text-indigo-300 transition-colors cursor-pointer"
+                      >
+                        修改密码
+                      </button>
+                    </div>
+                  )}
+                </form>
+              </div>
+
+              {/* Prompt footer */}
+              <p className="text-center text-[11px] text-slate-500 mt-6 font-mono">
+                Secure Backend Connection • Verified SHA512 encryption
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -1012,6 +1113,7 @@ export default function App() {
             selectedWeekStartDate={plannerData.selectedWeekStartDate}
             onNavigateWeek={handleNavigateWeekSelection}
             onSelectDate={handleSelectArbitraryDate}
+            onCopyToNextWeek={handleCopyCurrentWeekToNextWeek}
             onStartPomodoroTask={handleStartPomoFromHabit}
             monthPlans={plannerData.monthlyPlans}
             onToggleHabitCheck={handleToggleHabitCheckFromWeek}

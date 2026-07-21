@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { Calendar, Plus, Trash2, CheckSquare, Square, Check, X, ArrowLeft, ArrowRight, ClipboardList, Sparkles, GripVertical, Link, Timer, Minus, RotateCcw } from 'lucide-react';
+import { Calendar, Plus, Trash2, CheckSquare, Square, Check, X, ArrowLeft, ArrowRight, ClipboardList, Sparkles, GripVertical, Link, Timer, Minus, RotateCcw, Copy } from 'lucide-react';
 import { WeeklySchedule, TimeSlotConfig, WeeklyTask, MonthPlan, HabitItem } from '../types';
 import { DEFAULT_TIME_SLOTS, WEEKDAYS_CN, SHORT_WEEKDAYS_CN, addDays, formatDate, formatMonthAndDay, parseDateString } from '../utils';
 
@@ -14,6 +14,7 @@ interface WeeklyPlanProps {
   selectedWeekStartDate: string; // YYYY-MM-DD (a Monday)
   onNavigateWeek: (daysOffset: number) => void;
   onSelectDate: (dateStr: string) => void;
+  onCopyToNextWeek?: () => void;
   onStartPomodoroTask?: (taskName: string) => void;
   // Habit sync (Option A)
   monthPlans: Record<string, MonthPlan>;
@@ -50,6 +51,7 @@ export default function WeeklyPlan({
   selectedWeekStartDate,
   onNavigateWeek,
   onSelectDate,
+  onCopyToNextWeek,
   onStartPomodoroTask,
   monthPlans,
   onToggleHabitCheck
@@ -477,7 +479,20 @@ export default function WeeklyPlan({
         </div>
 
         {/* Picker and arrows */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {onCopyToNextWeek && (
+            <button
+              type="button"
+              onClick={onCopyToNextWeek}
+              className="inline-flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-100 text-indigo-600 px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+              title="将本周时间段、周计划内容和目标复制到下一周"
+              id="copy-week-to-next-btn"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>复制到下一周</span>
+            </button>
+          )}
+
           <div className="flex items-center gap-1 border border-slate-100 bg-slate-50 rounded-xl p-1 shadow-2xs">
             <button
               onClick={() => onNavigateWeek(-7)}
@@ -610,8 +625,8 @@ export default function WeeklyPlan({
                         )}
                       </div>
                       
-                      {/* Habit Association Select & Delete Button Row */}
-                      <div className="w-full px-1 flex items-center justify-center gap-1 relative z-10" onDragStart={(e) => e.stopPropagation()}>
+                      {/* Habit association and row deletion are intentionally separated. */}
+                      <div className="w-full px-1 flex items-center justify-between gap-2 relative z-10" onDragStart={(e) => e.stopPropagation()}>
                         <select
                           value={slot.associatedHabitId || ''}
                           onChange={(e) => {
@@ -636,7 +651,7 @@ export default function WeeklyPlan({
                         </select>
                         <button
                           onClick={() => handleDeleteSlot(slot.id)}
-                          className="p-1 text-slate-350 hover:text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors absolute right-0.5 top-1/2 -translate-y-1/2"
+                          className="shrink-0 p-1.5 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-rose-100"
                           title={`删除这一行 (${slot.timeRange})`}
                           id={`delete-slot-${slot.id}`}
                         >
