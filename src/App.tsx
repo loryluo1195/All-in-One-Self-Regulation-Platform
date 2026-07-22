@@ -29,7 +29,7 @@ import {
   ChevronLeft
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { AppPlannerData, AnnualGoals, MonthPlan, WeeklySchedule, PomodoroSession } from './types';
+import { AppPlannerData, AnnualGoals, MonthPlan, PomodoroSession, PomodoroTimerCommand, PomodoroTimerSnapshot, WeeklySchedule } from './types';
 import { getMonday, formatDate, getDefaultHabits } from './utils';
 
 // Import subcomponents
@@ -49,6 +49,8 @@ const PASSWORD_REQUIREMENT = '密码至少 8 位，且必须包含大写字母�
 const isPasswordValid = (password: string) => (
   password.length >= 8 && /[a-z]/.test(password) && /[A-Z]/.test(password) && /\d/.test(password)
 );
+
+const getCurrentWeekStartDate = () => formatDate(getMonday(new Date()));
 
 // Initial empty planner data for new users and data reset.
 const getInitialSeedData = (): AppPlannerData => {
@@ -104,11 +106,27 @@ export default function App() {
   // Pomodoro preset trigger states
   const [pomoPresetEvent, setPomoPresetEvent] = useState<string | undefined>(undefined);
   const [pomoAutoStart, setPomoAutoStart] = useState<boolean>(false);
+  const [pomoPresetMinutes, setPomoPresetMinutes] = useState(25);
+  const [pomoTimerSnapshot, setPomoTimerSnapshot] = useState<PomodoroTimerSnapshot>({
+    eventName: '',
+    presetMinutes: 25,
+    timeLeftSeconds: 25 * 60,
+    isActive: false,
+    isPaused: false
+  });
+  const [pomoTimerCommand, setPomoTimerCommand] = useState<{ id: number; action: PomodoroTimerCommand } | undefined>();
 
   const handleStartPomoFromHabit = (habitName: string) => {
     setPomoPresetEvent(habitName);
     setPomoAutoStart(true);
     triggerToast(`🍅 已加载并启动自律习惯“${habitName}”的专属番茄钟！`);
+  };
+
+  const handlePomodoroCommand = (action: PomodoroTimerCommand) => {
+    setPomoTimerCommand(previous => ({
+      id: (previous?.id || 0) + 1,
+      action
+    }));
   };
 
   // Sync state
@@ -197,7 +215,10 @@ export default function App() {
         const data = await response.json();
         // If data is empty or default message
         if (data && data.annualGoals) {
-          setPlannerData(data);
+          setPlannerData({
+            ...data,
+            selectedWeekStartDate: getCurrentWeekStartDate()
+          });
           setSyncStatus('synced');
         } else {
           // Fresh user - save the default seed data immediately to server
@@ -1133,6 +1154,8 @@ export default function App() {
             onSelectDate={handleSelectArbitraryDate}
             onCopyToNextWeek={handleCopyCurrentWeekToNextWeek}
             onStartPomodoroTask={handleStartPomoFromHabit}
+            pomodoroTimer={pomoTimerSnapshot}
+            onPomodoroCommand={handlePomodoroCommand}
             monthPlans={plannerData.monthlyPlans}
             onToggleHabitCheck={handleToggleHabitCheckFromWeek}
           />
@@ -1147,6 +1170,10 @@ export default function App() {
             onSwitchTab={setActiveTab}
             presetEventName={pomoPresetEvent}
             autoStart={pomoAutoStart}
+            requestedPresetMinutes={pomoPresetMinutes}
+            timerCommand={pomoTimerCommand}
+            onTimerStateChange={setPomoTimerSnapshot}
+            onPresetChange={setPomoPresetMinutes}
             onClearPreset={() => {
               setPomoPresetEvent(undefined);
               setPomoAutoStart(false);

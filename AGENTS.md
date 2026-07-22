@@ -63,6 +63,7 @@ npm run admin:reset-password -- <用户名> <新密码>
 - Change `src/types.ts` first when persisted data shape changes.
 - Preserve compatibility with old localStorage/server JSON where possible.
 - Keep feature state centralized in `src/App.tsx` unless a component state is purely transient UI state.
+- Pomodoro duration and running state are shared through `App.tsx`; the weekly floating timer is only a controller/view of the main Pomodoro timer.
 - After user-facing or data changes, run `npm run lint` and `npm run build`.
 - Update `CHANGELOG.md` for completed product changes. Documentation-only updates can be logged briefly.
 

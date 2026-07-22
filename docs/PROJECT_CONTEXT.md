@@ -123,6 +123,10 @@ enables RLS and does not create public anon policies.
   week. Completed sessions are appended to `pomodoros`.
 - Weekly plan and pomodoro views may stay mounted while hidden so timers do not
   reset during tab switches.
+- On authenticated load, the weekly view aligns to the computer's current week;
+  the saved week selection is not reused as the initial view.
+- The weekly floating timer is a live controller for the Pomodoro page timer;
+  it must not maintain an independent countdown or duration setting.
 - Timer logic should use end timestamps rather than interval counts so tab
   switches, throttling, or screen sleep can be corrected on resume.
 - Data analysis must derive from real saved data; fallback demo-like values can

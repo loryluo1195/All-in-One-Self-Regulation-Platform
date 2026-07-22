@@ -14,7 +14,7 @@ import {
   Zap,
   BookOpen
 } from 'lucide-react';
-import { WeeklySchedule, PomodoroSession } from '../types';
+import { PomodoroSession, PomodoroTimerCommand, PomodoroTimerSnapshot, WeeklySchedule } from '../types';
 
 interface PomodoroTimerProps {
   weeklySchedule: WeeklySchedule;
@@ -24,6 +24,10 @@ interface PomodoroTimerProps {
   onSwitchTab: (tab: 'annual' | 'monthly' | 'weekly' | 'pomodoro' | 'analysis') => void;
   presetEventName?: string;
   autoStart?: boolean;
+  requestedPresetMinutes?: number;
+  timerCommand?: { id: number; action: PomodoroTimerCommand };
+  onTimerStateChange?: (snapshot: PomodoroTimerSnapshot) => void;
+  onPresetChange?: (minutes: number) => void;
   onClearPreset?: () => void;
 }
 
@@ -159,6 +163,10 @@ export default function PomodoroTimer({
   onSwitchTab,
   presetEventName,
   autoStart,
+  requestedPresetMinutes,
+  timerCommand,
+  onTimerStateChange,
+  onPresetChange,
   onClearPreset
 }: PomodoroTimerProps) {
   // Preset focusing event lists extracted from WeeklyPlan
@@ -216,19 +224,20 @@ export default function PomodoroTimer({
       }
       if (autoStart) {
         if (todayEvents.includes(presetEventName)) {
+          const minutes = requestedPresetMinutes ?? presetMinutes;
           setIsActive(true);
           setIsPaused(false);
-          setPresetMinutes(25);
-          setDuration(25 * 60);
-          setTimeLeft(25 * 60);
-          setTimerEndsAt(Date.now() + 25 * 60 * 1000);
+          setPresetMinutes(minutes);
+          setDuration(minutes * 60);
+          setTimeLeft(minutes * 60);
+          setTimerEndsAt(Date.now() + minutes * 60 * 1000);
         }
       }
       if (onClearPreset) {
         onClearPreset();
       }
     }
-  }, [presetEventName, autoStart, onClearPreset, todayEvents]);
+  }, [presetEventName, autoStart, onClearPreset, requestedPresetMinutes, todayEvents]);
 
   useEffect(() => {
     if (todayEvents.length === 0) {
@@ -357,7 +366,35 @@ export default function PomodoroTimer({
     if (synthRef.current) {
       synthRef.current.stop();
     }
+    onPresetChange?.(mins);
   };
+
+  useEffect(() => {
+    if (!timerCommand) return;
+
+    if (timerCommand.action === 'reset') {
+      resetTimer();
+      return;
+    }
+
+    if (!isActive) {
+      startTimer();
+    } else if (isPaused) {
+      resumeTimer();
+    } else {
+      pauseTimer();
+    }
+  }, [timerCommand?.id]);
+
+  useEffect(() => {
+    onTimerStateChange?.({
+      eventName: selectedEvent,
+      presetMinutes,
+      timeLeftSeconds: timeLeft,
+      isActive,
+      isPaused
+    });
+  }, [isActive, isPaused, onTimerStateChange, presetMinutes, selectedEvent, timeLeft]);
 
   // Skip feature for testing and demonstration
   const handleDebugSkip = () => {

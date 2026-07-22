@@ -54,6 +54,17 @@ export interface PomodoroSession {
   completedAt: string; // ISO string or YYYY-MM-DD
 }
 
+// Runtime-only timer data shared by the Pomodoro page and weekly-plan widget.
+export interface PomodoroTimerSnapshot {
+  eventName: string;
+  presetMinutes: number;
+  timeLeftSeconds: number;
+  isActive: boolean;
+  isPaused: boolean;
+}
+
+export type PomodoroTimerCommand = 'toggle' | 'reset';
+
 // Global data container saved in localStorage
 export interface AppPlannerData {
   annualGoals: AnnualGoals;

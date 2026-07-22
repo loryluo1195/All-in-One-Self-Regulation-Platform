@@ -5,7 +5,7 @@
 
 import React, { useState } from 'react';
 import { Calendar, Plus, Trash2, CheckSquare, Square, Check, X, ArrowLeft, ArrowRight, ClipboardList, Sparkles, GripVertical, Link, Timer, Minus, RotateCcw, Copy } from 'lucide-react';
-import { WeeklySchedule, TimeSlotConfig, WeeklyTask, MonthPlan, HabitItem } from '../types';
+import { WeeklySchedule, TimeSlotConfig, WeeklyTask, MonthPlan, HabitItem, PomodoroTimerCommand, PomodoroTimerSnapshot } from '../types';
 import { DEFAULT_TIME_SLOTS, WEEKDAYS_CN, SHORT_WEEKDAYS_CN, addDays, formatDate, formatMonthAndDay, parseDateString } from '../utils';
 
 interface WeeklyPlanProps {
@@ -16,6 +16,8 @@ interface WeeklyPlanProps {
   onSelectDate: (dateStr: string) => void;
   onCopyToNextWeek?: () => void;
   onStartPomodoroTask?: (taskName: string) => void;
+  pomodoroTimer: PomodoroTimerSnapshot;
+  onPomodoroCommand: (action: PomodoroTimerCommand) => void;
   // Habit sync (Option A)
   monthPlans: Record<string, MonthPlan>;
   onToggleHabitCheck: (monthKey: string, habitId: string, dayNum: number) => void;
@@ -53,6 +55,8 @@ export default function WeeklyPlan({
   onSelectDate,
   onCopyToNextWeek,
   onStartPomodoroTask,
+  pomodoroTimer,
+  onPomodoroCommand,
   monthPlans,
   onToggleHabitCheck
 }: WeeklyPlanProps) {
@@ -103,76 +107,10 @@ export default function WeeklyPlan({
 
   // Floating Pomodoro Timer States
   const [isFloatingTimerOpen, setIsFloatingTimerOpen] = useState(false);
-  const [floatingTimerSecs, setFloatingTimerSecs] = useState(25 * 60); // 25 mins default
-  const [floatingTimerActive, setFloatingTimerActive] = useState(false);
-  const [floatingTimerEndsAt, setFloatingTimerEndsAt] = useState<number | null>(null);
-  const [floatingTimerMode, setFloatingTimerMode] = useState<'focus' | 'break'>('focus');
-  const [floatingTimerTask, setFloatingTimerTask] = useState('');
   const [isFloatingTimerMinimized, setIsFloatingTimerMinimized] = useState(false);
-
-  // Timer tick effect
-  React.useEffect(() => {
-    let timerId: any = null;
-    if (floatingTimerActive && floatingTimerEndsAt) {
-      const syncRemaining = () => {
-        const remaining = Math.max(0, Math.ceil((floatingTimerEndsAt - Date.now()) / 1000));
-        setFloatingTimerSecs(remaining);
-        if (remaining <= 0) {
-          setFloatingTimerActive(false);
-          setFloatingTimerEndsAt(null);
-        }
-      };
-      syncRemaining();
-      timerId = setInterval(() => {
-        syncRemaining();
-      }, 1000);
-    } else if (floatingTimerSecs === 0 && !floatingTimerActive) {
-      // Alarm Beep
-      try {
-        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-        const ctx = new AudioContextClass();
-        const playBeep = (freq: number, startTime: number, duration: number) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, startTime);
-          gain.gain.setValueAtTime(0.15, startTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration - 0.05);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(startTime);
-          osc.stop(startTime + duration);
-        };
-        const now = ctx.currentTime;
-        playBeep(880, now, 0.2);
-        playBeep(880, now + 0.3, 0.2);
-        playBeep(1320, now + 0.6, 0.4);
-      } catch (e) {
-        console.warn('Unable to play alarm sound', e);
-      }
-
-      if (floatingTimerMode === 'focus') {
-        alert(`🍅 番茄时间到！恭喜您完成了专属专注任务：“${floatingTimerTask || '自律任务'}”`);
-        setFloatingTimerMode('break');
-        setFloatingTimerSecs(5 * 60); // 5 mins break
-      } else {
-        alert('☕ 休息结束！元气满满，准备开启下一个高效专注时间吧！');
-        setFloatingTimerMode('focus');
-        setFloatingTimerSecs(25 * 60); // 25 mins focus
-      }
-    }
-    return () => {
-      if (timerId) clearInterval(timerId);
-    };
-  }, [floatingTimerActive, floatingTimerEndsAt, floatingTimerSecs, floatingTimerMode, floatingTimerTask]);
 
   const handleStartFloatingTimer = (taskName: string) => {
     onStartPomodoroTask?.(taskName);
-    setFloatingTimerTask(taskName);
-    setFloatingTimerSecs(25 * 60);
-    setFloatingTimerEndsAt(Date.now() + 25 * 60 * 1000);
-    setFloatingTimerMode('focus');
-    setFloatingTimerActive(true);
     setIsFloatingTimerOpen(true);
     setIsFloatingTimerMinimized(false);
   };
@@ -1106,14 +1044,14 @@ export default function WeeklyPlan({
           {isFloatingTimerMinimized ? (
             <div className="relative flex flex-col items-center justify-center w-full h-full text-rose-500 hover:text-rose-400">
               <Timer className="w-5 h-5 animate-pulse" />
-              {floatingTimerActive && (
+              {pomodoroTimer.isActive && !pomodoroTimer.isPaused && (
                 <span className="absolute top-3 right-3 w-2.5 h-2.5 bg-emerald-500 rounded-full border border-slate-900 animate-ping" />
               )}
               {/* Overlay with small minute count */}
               <span className="text-[9px] font-mono font-bold text-slate-300 mt-0.5">
                 {(() => {
-                  const m = Math.floor(floatingTimerSecs / 60);
-                  const s = floatingTimerSecs % 60;
+                  const m = Math.floor(pomodoroTimer.timeLeftSeconds / 60);
+                  const s = pomodoroTimer.timeLeftSeconds % 60;
                   return `${m}:${s.toString().padStart(2, '0')}`;
                 })()}
               </span>
@@ -1125,7 +1063,7 @@ export default function WeeklyPlan({
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="text-sm shrink-0">🍅</span>
                   <span className="text-xs font-sans font-bold text-rose-400 truncate">
-                    {floatingTimerMode === 'focus' ? '高效专注中' : '休息时间'}
+                    {pomodoroTimer.isActive && !pomodoroTimer.isPaused ? '高效专注中' : pomodoroTimer.isPaused ? '专注已暂停' : '准备专注'}
                   </span>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
@@ -1143,8 +1081,7 @@ export default function WeeklyPlan({
                     onClick={(e) => {
                       e.stopPropagation();
                       setIsFloatingTimerOpen(false);
-                      setFloatingTimerActive(false);
-                      setFloatingTimerEndsAt(null);
+                      onPomodoroCommand('reset');
                     }}
                     className="p-1 hover:bg-slate-800 rounded text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
                     title="关闭"
@@ -1157,8 +1094,8 @@ export default function WeeklyPlan({
               {/* Task Title */}
               <div className="space-y-1">
                 <div className="text-[10px] font-mono text-slate-500 font-bold">专属专注任务:</div>
-                <div className="text-xs font-semibold text-slate-200 truncate bg-slate-800/40 p-1.5 rounded-lg border border-slate-800/60" title={floatingTimerTask}>
-                  {floatingTimerTask || '自律备考任务'}
+                <div className="text-xs font-semibold text-slate-200 truncate bg-slate-800/40 p-1.5 rounded-lg border border-slate-800/60" title={pomodoroTimer.eventName}>
+                  {pomodoroTimer.eventName || '自律备考任务'}
                 </div>
               </div>
 
@@ -1166,71 +1103,31 @@ export default function WeeklyPlan({
               <div className="text-center py-1">
                 <div className="text-3xl font-mono font-bold tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-rose-400 to-amber-300">
                   {(() => {
-                    const m = Math.floor(floatingTimerSecs / 60);
-                    const s = floatingTimerSecs % 60;
+                    const m = Math.floor(pomodoroTimer.timeLeftSeconds / 60);
+                    const s = pomodoroTimer.timeLeftSeconds % 60;
                     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
                   })()}
                 </div>
                 
-                {/* Mode indicators */}
-                <div className="flex justify-center gap-1.5 mt-2">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setFloatingTimerMode('focus');
-                      setFloatingTimerSecs(25 * 60);
-                      setFloatingTimerActive(false);
-                      setFloatingTimerEndsAt(null);
-                    }}
-                    className={`text-[9px] px-2 py-0.5 rounded-full font-bold transition-all cursor-pointer ${
-                      floatingTimerMode === 'focus' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' : 'bg-slate-800 text-slate-400'
-                    }`}
-                  >
-                    25分钟专注
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setFloatingTimerMode('break');
-                      setFloatingTimerSecs(5 * 60);
-                      setFloatingTimerActive(false);
-                      setFloatingTimerEndsAt(null);
-                    }}
-                    className={`text-[9px] px-2 py-0.5 rounded-full font-bold transition-all cursor-pointer ${
-                      floatingTimerMode === 'break' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-slate-800 text-slate-400'
-                    }`}
-                  >
-                    5分钟休息
-                  </button>
+                <div className="mt-2 text-[9px] font-bold text-slate-400">
+                  当前预设：{pomodoroTimer.presetMinutes} 分钟
                 </div>
               </div>
 
               {/* Controls */}
               <div className="flex gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
                 <button
-                  onClick={() => {
-                    if (floatingTimerActive) {
-                      setFloatingTimerActive(false);
-                      setFloatingTimerEndsAt(null);
-                    } else {
-                      setFloatingTimerEndsAt(Date.now() + floatingTimerSecs * 1000);
-                      setFloatingTimerActive(true);
-                    }
-                  }}
+                  onClick={() => onPomodoroCommand('toggle')}
                   className={`flex-1 py-1.5 rounded-xl font-sans font-bold text-xs cursor-pointer transition-all ${
-                    floatingTimerActive 
+                    pomodoroTimer.isActive && !pomodoroTimer.isPaused
                       ? 'bg-amber-500 hover:bg-amber-600 text-slate-950' 
                       : 'bg-rose-500 hover:bg-rose-600 text-white shadow-md shadow-rose-950/20'
                   }`}
                 >
-                  {floatingTimerActive ? '暂停计时' : '开始专注'}
+                  {pomodoroTimer.isActive && !pomodoroTimer.isPaused ? '暂停计时' : pomodoroTimer.isPaused ? '继续专注' : '开始专注'}
                 </button>
                 <button
-                  onClick={() => {
-                    setFloatingTimerActive(false);
-                    setFloatingTimerEndsAt(null);
-                    setFloatingTimerSecs(floatingTimerMode === 'focus' ? 25 * 60 : 5 * 60);
-                  }}
+                  onClick={() => onPomodoroCommand('reset')}
                   className="px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-bold text-xs transition-colors cursor-pointer flex items-center justify-center border border-slate-700"
                   title="重置"
                 >
