@@ -74,7 +74,7 @@ npx wrangler deploy
 
 ## Vercel 部署
 
-项目可以通过 GitHub 导入 Vercel。Vite 构建产物作为静态资源部署，`api/[...path].ts` 将 `/api/*` 请求交由 Express 处理。
+项目可以通过 GitHub 导入 Vercel。Vite 构建产物作为静态资源部署，`api/` 下的端点函数将 `/api/*` 请求交由 Express 处理。
 
 在 Vercel 的项目导入页保持以下配置：
 

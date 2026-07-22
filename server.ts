@@ -12,7 +12,7 @@ dotenv.config();
 // Setup Express
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
-const isServerlessRuntime = process.env.VERCEL === '1' || process.env.APP_RUNTIME === 'cloudflare';
+const isServerlessRuntime = process.env.APP_RUNTIME !== 'node';
 
 app.use(express.json({ limit: '10mb' }));
 

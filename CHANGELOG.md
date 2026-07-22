@@ -10,6 +10,11 @@
 - 移除未启用的 Gemini SDK、环境变量和旧版 AI Studio 配置说明。
 - Supabase 后端访问统一要求 service role key，不再保留 anon key 回退路径。
 
+### 修复
+- Vercel SPA 回退规则不再拦截 `/api/*`，确保登录和数据同步请求能进入 Express 函数。
+- Vercel API 使用明确端点函数，避免 catch-all 路由无法匹配多层认证地址。
+- 后端仅在本地 Node 启动命令中监听端口，Vercel 与 Cloudflare 导入时只导出 Express 应用。
+
 ## [0.1.27] - 2026-07-13
 
 ### 新增
