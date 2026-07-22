@@ -78,6 +78,26 @@ npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 npx wrangler deploy
 ```
 
+## Vercel 部署
+
+项目可以通过 GitHub 导入 Vercel。Vite 构建产物作为静态资源部署，`api/[...path].ts` 将 `/api/*` 请求交由 Express 处理。
+
+在 Vercel 的项目导入页保持以下配置：
+
+- Framework Preset：`Vite`
+- Root Directory：`./`
+- Build Command：`npm run build`
+- Output Directory：`dist`
+
+在 **Environment Variables** 中为 `Production` 和 `Preview` 添加：
+
+```text
+SUPABASE_URL
+SUPABASE_SERVICE_ROLE_KEY
+```
+
+不要在客户端环境变量或 GitHub 中暴露 `SUPABASE_SERVICE_ROLE_KEY`。Vercel Serverless Function 文件系统不持久化，因此线上必须配置 Supabase，不能依赖 `data_db/` 本地回退。
+
 ## Supabase 初始化
 
 完整步骤见 [SUPABASE.md](SUPABASE.md)。启动应用后可打开登录页上的数据库状态提示，或请求：

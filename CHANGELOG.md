@@ -4,6 +4,7 @@
 
 ### 新增
 - 新增 Cloudflare Workers 部署配置：Vite 静态资源托管加 Express API Worker。
+- 新增 Vercel 部署入口：Vite 静态站点与 Express `/api/*` Serverless Function。
 
 ## [0.1.27] - 2026-07-13
 
