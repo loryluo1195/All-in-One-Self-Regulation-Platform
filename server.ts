@@ -42,23 +42,21 @@ const activeSessions = new Map<string, { userId: string; username: string; expir
 
 // ==================== SUPABASE CONFIGURATION ====================
 const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const supabaseDbKey = supabaseServiceRoleKey || supabaseAnonKey;
 
-const isSupabaseConfigured = !!(supabaseUrl && supabaseDbKey);
+const isSupabaseConfigured = !!(supabaseUrl && supabaseServiceRoleKey);
 let supabase: ReturnType<typeof createClient> | null = null;
 let supabaseStatusError: string | null = null;
 
 if (isSupabaseConfigured) {
   try {
-    supabase = createClient(supabaseUrl!, supabaseDbKey!, {
+    supabase = createClient(supabaseUrl!, supabaseServiceRoleKey!, {
       auth: {
         persistSession: false,
         autoRefreshToken: false
       }
     });
-    console.log(`Supabase client initialized with ${supabaseServiceRoleKey ? 'service role' : 'anon'} key.`);
+    console.log('Supabase client initialized with service role key.');
   } catch (err: any) {
     supabaseStatusError = err.message || 'Initialization failed';
     console.error('Failed to initialize Supabase client:', err);
@@ -86,12 +84,6 @@ async function checkSupabaseTables() {
       }
 
       const firstError = errors[0];
-      if (!supabaseServiceRoleKey && firstError.code === '42501') {
-        supabaseStatusError = 'service_role_key_required';
-        console.error('Supabase rejected anon access. Set SUPABASE_SERVICE_ROLE_KEY for backend database access.');
-        return;
-      }
-
       supabaseStatusError = firstError.message;
       console.error('Supabase connection error:', firstError.message);
     } else {
@@ -109,7 +101,7 @@ function canUseSupabase(): boolean {
 }
 
 function shouldTrySupabase(): boolean {
-  return !!supabase && supabaseStatusError !== 'tables_missing' && supabaseStatusError !== 'service_role_key_required';
+  return !!supabase && supabaseStatusError !== 'tables_missing';
 }
 
 function getDbType(): 'supabase' | 'local-file' {
@@ -126,9 +118,6 @@ function getSupabaseStatusMessage(): string {
   }
   if (supabaseStatusError === 'tables_missing') {
     return 'Supabase is configured, but tables are missing. Run the migration SQL.';
-  }
-  if (supabaseStatusError === 'service_role_key_required') {
-    return 'Supabase RLS requires SUPABASE_SERVICE_ROLE_KEY for backend access.';
   }
   if (supabaseStatusError) {
     return `Supabase error: ${supabaseStatusError}`;
@@ -430,7 +419,7 @@ app.get('/api/db-status', (req, res) => {
     isConfigured: isSupabaseConfigured,
     dbType: getDbType(),
     supabaseUrl: getMaskedSupabaseUrl(),
-    keyType: supabaseServiceRoleKey ? 'service-role' : (supabaseAnonKey ? 'anon' : 'none'),
+    keyType: supabaseServiceRoleKey ? 'service-role' : 'none',
     error: supabaseStatusError,
     message: getSupabaseStatusMessage(),
     migrationPath: 'supabase/migrations/0001_initial_schema.sql',

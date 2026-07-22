@@ -6,6 +6,10 @@
 - 新增 Cloudflare Workers 部署配置：Vite 静态资源托管加 Express API Worker。
 - 新增 Vercel 部署入口：Vite 静态站点与 Express `/api/*` Serverless Function。
 
+### 变更
+- 移除未启用的 Gemini SDK、环境变量和旧版 AI Studio 配置说明。
+- Supabase 后端访问统一要求 service role key，不再保留 anon key 回退路径。
+
 ## [0.1.27] - 2026-07-13
 
 ### 新增

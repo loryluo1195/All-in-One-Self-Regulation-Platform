@@ -1,6 +1,5 @@
 {
   "name": "一体化日程自律管理",
   "description": "集成年计划、月计划和周计划的个人备考及日常自律规划日程工具，支持月度目标直达、智能习惯打卡同步和时间段式周计划排程。",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "requestFramePermissions": []
 }

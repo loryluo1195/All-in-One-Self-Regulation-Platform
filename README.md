@@ -54,19 +54,13 @@ http://localhost:3001
 
 ```bash
 SUPABASE_URL=
-SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
-GEMINI_API_KEY=
-APP_URL=
 ```
 
 说明：
 
 - `SUPABASE_URL`：Supabase 项目地址。
-- `SUPABASE_ANON_KEY`：Supabase anon public key。
 - `SUPABASE_SERVICE_ROLE_KEY`：后端访问 Supabase 的 service role key，只能放在服务端环境变量中，不能暴露给前端。
-- `GEMINI_API_KEY`：当前项目保留字段，现有 UI/API 路径未确认有活跃 Gemini 功能。
-- `APP_URL`：部署后的应用访问地址。
 
 未配置 Supabase 时，后端会自动回退到本地 `data_db/` JSON 文件，适合本地开发，不建议作为正式生产存储。
 

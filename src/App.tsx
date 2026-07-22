@@ -1214,13 +1214,13 @@ export default function App() {
                     复制下方的 SQL 建表代码，粘贴到编辑器中并点击右下角 <span className="text-slate-200 font-bold">Run</span> 运行。
                   </li>
                   <li>
-                    在 Supabase 进入 <span className="text-slate-200">Project Settings {"->"} API</span>，获取您的 <span className="text-indigo-300">Project URL</span> 和 <span className="text-indigo-300">Anon Key</span>。
+                    在 Supabase 进入 <span className="text-slate-200">Project Settings {"->"} API</span>，获取您的 <span className="text-indigo-300">Project URL</span> 和 <span className="text-indigo-300">service_role key</span>。
                   </li>
                   <li>
-                    在 Google AI Studio 顶部的 <span className="text-slate-200">Settings</span> (或 Secrets 变量配置) 中配置以下两个环境变量，或在项目根目录 `.env` 中添加：
+                    在部署平台的 <span className="text-slate-200">Environment Variables</span> 中配置以下两个环境变量，或在项目根目录 `.env.local` 中添加：
                     <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800/80 mt-2 font-mono text-[10px] space-y-1 text-indigo-300 select-all">
                       <p>SUPABASE_URL = "您的 Supabase URL"</p>
-                      <p>SUPABASE_ANON_KEY = "您的 Supabase Anon Key"</p>
+                      <p>SUPABASE_SERVICE_ROLE_KEY = "您的 Supabase service_role key"</p>
                     </div>
                   </li>
                 </ol>

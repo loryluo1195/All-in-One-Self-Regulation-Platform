@@ -68,6 +68,5 @@ npm run admin:reset-password -- <用户名> <新密码>
 ## Known Current Facts
 
 - Git is initialized on `main`; baseline commit exists.
-- `.env.example` exists and documents `GEMINI_API_KEY`, `APP_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
+- `.env.example` documents the two production backend variables: `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 - `package.json` still uses the default package name `react-example`.
-- The app has Google AI Studio comments/imports, but current read did not find an active Gemini feature path in the app UI/API.

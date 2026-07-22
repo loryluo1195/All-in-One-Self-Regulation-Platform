@@ -36,13 +36,7 @@ npm run start
 正式部署建议配置：
 
 - `SUPABASE_URL`
-- `SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
-- `APP_URL`
-
-按需配置：
-
-- `GEMINI_API_KEY`
 
 未配置 Supabase 时会使用 `data_db/` 本地文件。该模式只适合开发或单机临时运行，不适合云平台多实例和长期线上数据保存。
 

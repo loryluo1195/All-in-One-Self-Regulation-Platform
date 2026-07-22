@@ -137,8 +137,6 @@ enables RLS and does not create public anon policies.
 - The visible pomodoro debug acceleration control is not suitable for a public
   production build.
 - `package.json` still uses the default package name/version.
-- `@google/genai` and `GEMINI_API_KEY` appear reserved; no active Gemini feature
-  path was confirmed.
 - Git is initialized on `main`; do not reintroduce docs saying there is no repo.
 - Sessions are memory-only, so server restarts log users out.
 - `data_db/`, `.env*`, `dist/`, `node_modules/`, and generated backups must not
