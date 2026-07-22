@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "all-in-one-self-regulation-platform",
+  "workers_dev": true,
+  "main": "worker/cloudflare-worker.ts",
+  "compatibility_date": "2026-07-22",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "APP_RUNTIME": "cloudflare"
+  },
+  "assets": {
+    "directory": "./dist",
+    "run_worker_first": ["/api/*"],
+    "not_found_handling": "single-page-application"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

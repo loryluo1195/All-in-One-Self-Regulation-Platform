@@ -22,5 +22,14 @@
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
-  }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "server.ts",
+    "scripts/**/*.ts"
+  ],
+  "exclude": [
+    "worker-configuration.d.ts"
+  ]
 }

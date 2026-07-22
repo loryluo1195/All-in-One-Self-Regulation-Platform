@@ -7,3 +7,4 @@ data_db/
 *.log
 .env*
 !.env.example
+worker-configuration.d.ts

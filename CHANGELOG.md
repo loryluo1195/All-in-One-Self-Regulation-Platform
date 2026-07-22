@@ -1,5 +1,10 @@
 # 更新日志
 
+## Unreleased
+
+### 新增
+- 新增 Cloudflare Workers 部署配置：Vite 静态资源托管加 Express API Worker。
+
 ## [0.1.27] - 2026-07-13
 
 ### 新增

@@ -12,12 +12,13 @@ dotenv.config();
 // Setup Express
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
+const isServerlessRuntime = process.env.VERCEL === '1' || process.env.APP_RUNTIME === 'cloudflare';
 
 app.use(express.json({ limit: '10mb' }));
 
 // Database directory setup in the workspace root
 const DB_DIR = path.join(process.cwd(), 'data_db');
-if (!fs.existsSync(DB_DIR)) {
+if (!isServerlessRuntime && !fs.existsSync(DB_DIR)) {
   fs.mkdirSync(DB_DIR, { recursive: true });
 }
 
@@ -143,6 +144,10 @@ function shouldUseSupabaseForReads(): boolean {
   return shouldTrySupabase();
 }
 
+function canUseLocalFallback(): boolean {
+  return !isServerlessRuntime;
+}
+
 function logSupabaseFallback(context: string, error: any) {
   console.error(`Supabase ${context} failed, falling back to local file:`, error);
 }
@@ -225,7 +230,11 @@ async function dbFindUserByUsername(username: string): Promise<UserRecord | null
     }
   }
   
-  // Fallback
+  if (!canUseLocalFallback()) {
+    return null;
+  }
+
+  // Local development fallback
   const users = readUsersLocal();
   const user = users.find(u => u.username.toLowerCase() === cleanUsername);
   return user || null;
@@ -253,7 +262,11 @@ async function dbCreateUser(user: UserRecord): Promise<boolean> {
     }
   }
   
-  // Fallback
+  if (!canUseLocalFallback()) {
+    return false;
+  }
+
+  // Local development fallback
   const users = readUsersLocal();
   users.push(user);
   writeUsersLocal(users);
@@ -278,6 +291,10 @@ async function dbUpdateUserPassword(userId: string, credentials: { salt: string;
     } catch (err) {
       logSupabaseFallback('updateUserPassword', err);
     }
+  }
+
+  if (!canUseLocalFallback()) {
+    return false;
   }
 
   const users = readUsersLocal();
@@ -327,7 +344,11 @@ async function dbGetPlanner(userId: string): Promise<any | null> {
     }
   }
   
-  // Fallback
+  if (!canUseLocalFallback()) {
+    return null;
+  }
+
+  // Local development fallback
   const userFile = path.join(DB_DIR, `planner_${userId}.json`);
   if (fs.existsSync(userFile)) {
     try {
@@ -360,7 +381,11 @@ async function dbSavePlanner(userId: string, dataToSave: any): Promise<boolean> 
     }
   }
   
-  // Fallback
+  if (!canUseLocalFallback()) {
+    return false;
+  }
+
+  // Local development fallback
   try {
     const userFile = path.join(DB_DIR, `planner_${userId}.json`);
     const tempPath = `${userFile}.tmp`;
@@ -443,7 +468,10 @@ app.post('/api/auth/register', async (req, res) => {
       createdAt: new Date().toISOString()
     };
 
-    await dbCreateUser(newUser);
+    const created = await dbCreateUser(newUser);
+    if (!created) {
+      return res.status(500).json({ error: '账号保存失败，请稍后重试' });
+    }
 
     return res.json({ success: true, message: '注册成功！' });
   } catch (err: any) {
@@ -610,7 +638,7 @@ async function startServer() {
   } else {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get('*', (req, res) => {
+    app.get('/{*splat}', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
@@ -620,6 +648,10 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Server failed to start:', err);
-});
+if (!isServerlessRuntime) {
+  startServer().catch((err) => {
+    console.error('Server failed to start:', err);
+  });
+}
+
+export default app;
