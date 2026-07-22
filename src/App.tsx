@@ -44,6 +44,11 @@ import ConfirmModal from './components/ConfirmModal';
 const LOCAL_STORAGE_KEY = 'integration_planner_app_data_v1';
 const AUTH_TOKEN_KEY = 'integration_planner_auth_token_v1';
 const APP_SHELL_CLASS = 'w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10';
+const PASSWORD_REQUIREMENT = '密码至少 8 位，且必须包含大写字母、小写字母和数字。';
+
+const isPasswordValid = (password: string) => (
+  password.length >= 8 && /[a-z]/.test(password) && /[A-Z]/.test(password) && /\d/.test(password)
+);
 
 // Initial empty planner data for new users and data reset.
 const getInitialSeedData = (): AppPlannerData => {
@@ -255,6 +260,17 @@ export default function App() {
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+
+    const passwordToValidate = authView === 'register'
+      ? authPassword
+      : authView === 'change-password'
+        ? authNewPassword
+        : null;
+    if (passwordToValidate !== null && !isPasswordValid(passwordToValidate)) {
+      setAuthError(PASSWORD_REQUIREMENT);
+      return;
+    }
+
     setAuthSubmitting(true);
 
     const endpoint = authView === 'login'
@@ -782,6 +798,7 @@ export default function App() {
                         className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-sm rounded-xl pl-10 pr-4 py-3.5 outline-hidden focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition-all font-sans"
                       />
                     </div>
+                    <p className="text-[11px] leading-5 text-slate-500">{PASSWORD_REQUIREMENT}</p>
                   </div>
 
                   {/* Password Input */}
@@ -813,10 +830,11 @@ export default function App() {
                           onChange={(e) => setAuthNewPassword(e.target.value)}
                           placeholder="请输入新密码"
                           required
-                          minLength={4}
+                          minLength={8}
                           className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-sm rounded-xl pl-10 pr-4 py-3.5 outline-hidden focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition-all font-sans"
                         />
                       </div>
+                      <p className="text-[11px] leading-5 text-slate-500">{PASSWORD_REQUIREMENT}</p>
                     </div>
                   )}
 

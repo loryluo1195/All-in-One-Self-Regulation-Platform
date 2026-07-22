@@ -28,6 +28,13 @@ function hashPassword(password: string): { salt: string; hash: string } {
   return { salt, hash };
 }
 
+function getPasswordValidationError(password: string): string | null {
+  if (password.length < 8 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) {
+    return '新密码至少需要 8 位，并包含大写字母、小写字母和数字。';
+  }
+  return null;
+}
+
 function readUsersLocal(): UserRecord[] {
   if (!fs.existsSync(USERS_FILE)) {
     return [];
@@ -118,8 +125,9 @@ async function main() {
     process.exit(1);
   }
 
-  if (newPassword.length < 4) {
-    console.error('新密码长度至少为 4 个字符。');
+  const passwordError = getPasswordValidationError(newPassword);
+  if (passwordError) {
+    console.error(passwordError);
     process.exit(1);
   }
 

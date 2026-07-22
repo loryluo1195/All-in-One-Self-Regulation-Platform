@@ -96,8 +96,8 @@ Auth facts:
 
 - Username is trimmed and lowercased.
 - Password hashing uses PBKDF2/SHA512 with salt and 1000 iterations.
-- Sessions are stored in a backend in-memory `Map`, default 7 days.
-- Changing password revokes existing sessions for that user.
+- Sessions are signed and self-contained, default 7 days, so they work across Vercel Serverless Function instances.
+- A session includes a password-derived version; changing password invalidates existing sessions for that user.
 
 ## Storage Flow
 

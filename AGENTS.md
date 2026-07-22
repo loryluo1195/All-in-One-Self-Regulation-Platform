@@ -45,6 +45,7 @@ npm run admin:reset-password -- <用户名> <新密码>
 - Backend stores users and planner data in Supabase when configured and usable.
 - If Supabase is missing or unavailable, backend falls back to local JSON files in `data_db/`.
 - Supabase schema lives in `supabase/migrations/0001_initial_schema.sql`; backend access should use `SUPABASE_SERVICE_ROLE_KEY`.
+- Auth uses signed 7-day sessions that work across serverless instances; password changes invalidate existing sessions.
 - Do not commit `.env*`, `data_db/`, `dist/`, `node_modules/`, or generated backups.
 
 ## API Contract

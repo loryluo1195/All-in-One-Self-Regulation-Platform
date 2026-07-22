@@ -37,12 +37,10 @@ interface UserRecord {
   createdAt: string;
 }
 
-// Session store (In-memory, mapping token -> userId)
-const activeSessions = new Map<string, { userId: string; username: string; expiresAt: number }>();
-
 // ==================== SUPABASE CONFIGURATION ====================
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const sessionSigningSecret = process.env.SESSION_SECRET || supabaseServiceRoleKey || 'local-development-session-secret';
 
 const isSupabaseConfigured = !!(supabaseUrl && supabaseServiceRoleKey);
 let supabase: ReturnType<typeof createClient> | null = null;
@@ -155,6 +153,63 @@ function mapSupabaseUser(u: any): UserRecord {
   };
 }
 
+function getPasswordValidationError(password: string, label = '密码'): string | null {
+  if (password.length < 8 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) {
+    return `${label}至少需要 8 位，并包含大写字母、小写字母和数字`;
+  }
+  return null;
+}
+
+interface SessionPayload {
+  userId: string;
+  username: string;
+  expiresAt: number;
+  credentialVersion: string;
+}
+
+function signSessionValue(value: string): string {
+  return crypto.createHmac('sha256', sessionSigningSecret).update(value).digest('base64url');
+}
+
+function getCredentialVersion(user: UserRecord): string {
+  return signSessionValue(`${user.id}:${user.hash}`);
+}
+
+function createSessionToken(user: UserRecord): string {
+  const payload: SessionPayload = {
+    userId: user.id,
+    username: user.username,
+    expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
+    credentialVersion: getCredentialVersion(user)
+  };
+  const encodedPayload = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  return `${encodedPayload}.${signSessionValue(encodedPayload)}`;
+}
+
+function parseSessionToken(token: string): SessionPayload | null {
+  const [encodedPayload, signature] = token.split('.');
+  if (!encodedPayload || !signature) {
+    return null;
+  }
+
+  const expectedSignature = signSessionValue(encodedPayload);
+  const signatureBuffer = Buffer.from(signature);
+  const expectedBuffer = Buffer.from(expectedSignature);
+  if (signatureBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(signatureBuffer, expectedBuffer)) {
+    return null;
+  }
+
+  try {
+    const payload = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as SessionPayload;
+    if (!payload.userId || !payload.username || !payload.credentialVersion || payload.expiresAt < Date.now()) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
 /*
  * Supabase is intentionally a backend-only dependency in this app. The React
  * client talks to Express; Express talks to Supabase with service credentials.
@@ -229,6 +284,32 @@ async function dbFindUserByUsername(username: string): Promise<UserRecord | null
   return user || null;
 }
 
+async function dbFindUserById(userId: string): Promise<UserRecord | null> {
+  if (shouldUseSupabaseForReads()) {
+    try {
+      const { data, error } = await (supabase as any)
+        .from('users')
+        .select('*')
+        .eq('id', userId)
+        .limit(1);
+
+      if (error) {
+        logSupabaseFallback('findUserById', error);
+      } else if (data && data.length > 0) {
+        return mapSupabaseUser(data[0]);
+      }
+    } catch (err) {
+      logSupabaseFallback('findUserById', err);
+    }
+  }
+
+  if (!canUseLocalFallback()) {
+    return null;
+  }
+
+  return readUsersLocal().find(user => user.id === userId) || null;
+}
+
 async function dbCreateUser(user: UserRecord): Promise<boolean> {
   if (shouldUseSupabaseForWrites()) {
     try {
@@ -299,14 +380,6 @@ async function dbUpdateUserPassword(userId: string, credentials: { salt: string;
   };
   writeUsersLocal(users);
   return true;
-}
-
-function revokeSessionsForUser(userId: string): void {
-  for (const [token, session] of activeSessions.entries()) {
-    if (session.userId === userId) {
-      activeSessions.delete(token);
-    }
-  }
 }
 
 // --- Unified DB Wrapper for Planners ---
@@ -387,27 +460,41 @@ async function dbSavePlanner(userId: string, dataToSave: any): Promise<boolean> 
   }
 }
 
-// Auth Middleware
-function requireAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+async function getAuthenticatedUser(req: express.Request): Promise<UserRecord | null> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: '未登录或登录会话已过期' });
+    return null;
   }
 
-  const token = authHeader.substring(7);
-  const session = activeSessions.get(token);
+  const session = parseSessionToken(authHeader.substring(7));
+  if (!session) {
+    return null;
+  }
 
-  if (!session || session.expiresAt < Date.now()) {
-    if (session) {
-      activeSessions.delete(token);
-    }
+  const user = await dbFindUserById(session.userId);
+  if (!user || user.username !== session.username) {
+    return null;
+  }
+
+  const actualVersion = getCredentialVersion(user);
+  const receivedVersion = Buffer.from(session.credentialVersion);
+  const actualVersionBuffer = Buffer.from(actualVersion);
+  if (receivedVersion.length !== actualVersionBuffer.length || !crypto.timingSafeEqual(receivedVersion, actualVersionBuffer)) {
+    return null;
+  }
+
+  return user;
+}
+
+// Auth Middleware
+async function requireAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const user = await getAuthenticatedUser(req);
+  if (!user) {
     return res.status(401).json({ error: '登录会话已过期，请重新登录' });
   }
 
-  // Extend session expiry
-  session.expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
-  (req as any).userId = session.userId;
-  (req as any).username = session.username;
+  (req as any).userId = user.id;
+  (req as any).username = user.username;
   next();
 }
 
@@ -439,8 +526,9 @@ app.post('/api/auth/register', async (req, res) => {
     if (cleanUsername.length < 2) {
       return res.status(400).json({ error: '用户名长度至少为 2 个字符' });
     }
-    if (String(password).length < 4) {
-      return res.status(400).json({ error: '密码长度至少为 4 个字符' });
+    const passwordError = getPasswordValidationError(String(password));
+    if (passwordError) {
+      return res.status(400).json({ error: passwordError });
     }
 
     const existingUser = await dbFindUserByUsername(cleanUsername);
@@ -484,15 +572,7 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(400).json({ error: '用户名或密码不正确' });
     }
 
-    // Generate secure session token
-    const token = crypto.randomBytes(32).toString('hex');
-    const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000; // 7 days
-
-    activeSessions.set(token, {
-      userId: user.id,
-      username: user.username,
-      expiresAt
-    });
+    const token = createSessionToken(user);
 
     return res.json({
       success: true,
@@ -523,8 +603,9 @@ app.post('/api/auth/change-password', async (req, res) => {
       return res.status(400).json({ error: '用户名或旧密码不正确' });
     }
 
-    if (String(newPassword).length < 4) {
-      return res.status(400).json({ error: '新密码长度至少为 4 个字符' });
+    const passwordError = getPasswordValidationError(String(newPassword), '新密码');
+    if (passwordError) {
+      return res.status(400).json({ error: passwordError });
     }
     if (String(currentPassword) === String(newPassword)) {
       return res.status(400).json({ error: '新密码不能与旧密码相同' });
@@ -536,7 +617,6 @@ app.post('/api/auth/change-password', async (req, res) => {
       return res.status(500).json({ error: '密码更新失败，请稍后重试' });
     }
 
-    revokeSessionsForUser(user.id);
     return res.json({ success: true, message: '密码修改成功，请重新登录' });
   } catch (err: any) {
     console.error('Change password error:', err);
@@ -545,32 +625,20 @@ app.post('/api/auth/change-password', async (req, res) => {
 });
 
 // 4. Current User Endpoint
-app.get('/api/auth/me', (req, res) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: '未登录' });
-  }
-
-  const token = authHeader.substring(7);
-  const session = activeSessions.get(token);
-
-  if (!session || session.expiresAt < Date.now()) {
+app.get('/api/auth/me', async (req, res) => {
+  const user = await getAuthenticatedUser(req);
+  if (!user) {
     return res.status(401).json({ error: '会话已过期' });
   }
 
   return res.json({
-    id: session.userId,
-    username: session.username
+    id: user.id,
+    username: user.username
   });
 });
 
 // 5. Logout Endpoint
 app.post('/api/auth/logout', (req, res) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.substring(7);
-    activeSessions.delete(token);
-  }
   return res.json({ success: true });
 });
 

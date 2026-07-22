@@ -18,7 +18,7 @@
 - 后端：Express、Node.js、tsx
 - 图表与 UI：Recharts、lucide-react、motion
 - 数据存储：Supabase 优先，本地 JSON 文件作为开发 fallback
-- 密码安全：PBKDF2/SHA512 + salt 哈希存储
+- 密码安全：PBKDF2/SHA512 + salt 哈希存储；新密码至少 8 位，包含大写字母、小写字母和数字。
 
 ## 快速启动
 
