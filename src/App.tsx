@@ -819,7 +819,6 @@ export default function App() {
                         className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-sm rounded-xl pl-10 pr-4 py-3.5 outline-hidden focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition-all font-sans"
                       />
                     </div>
-                    <p className="text-[11px] leading-5 text-slate-500">{PASSWORD_REQUIREMENT}</p>
                   </div>
 
                   {/* Password Input */}
@@ -833,7 +832,7 @@ export default function App() {
                         type="password"
                         value={authPassword}
                         onChange={(e) => setAuthPassword(e.target.value)}
-                        placeholder={authView === 'change-password' ? '请输入当前旧密码' : '请输入安全密码'}
+                        placeholder={authView === 'change-password' ? '请输入当前旧密码' : '至少 8 位，含大小写字母和数字'}
                         required
                         className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-sm rounded-xl pl-10 pr-4 py-3.5 outline-hidden focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition-all font-sans"
                       />
@@ -849,13 +848,12 @@ export default function App() {
                           type="password"
                           value={authNewPassword}
                           onChange={(e) => setAuthNewPassword(e.target.value)}
-                          placeholder="请输入新密码"
+                          placeholder="至少 8 位，含大小写字母和数字"
                           required
                           minLength={8}
                           className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-sm rounded-xl pl-10 pr-4 py-3.5 outline-hidden focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition-all font-sans"
                         />
                       </div>
-                      <p className="text-[11px] leading-5 text-slate-500">{PASSWORD_REQUIREMENT}</p>
                     </div>
                   )}
 
