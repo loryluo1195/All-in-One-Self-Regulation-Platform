@@ -9,13 +9,9 @@ import {
   Target, 
   ArrowRight, 
   Sparkles, 
-  Check, 
-  HelpCircle, 
   GripHorizontal, 
   RotateCcw, 
-  Star,
-  PlusCircle,
-  AlertCircle
+  Star
 } from 'lucide-react';
 import { AnnualGoals, parseGoalText, GoalData } from '../types';
 
@@ -29,21 +25,6 @@ interface AnnualPlanProps {
 const MONTH_NAMES_CN = [
   '一月', '二月', '三月', '四月', '五月', '六月',
   '七月', '八月', '九月', '十月', '十一月', '十二月'
-];
-
-const PASTEL_COLORS = [
-  'border-l-sky-400 bg-sky-50/30',
-  'border-l-amber-400 bg-amber-50/30',
-  'border-l-indigo-400 bg-indigo-50/30',
-  'border-l-emerald-400 bg-emerald-50/30',
-  'border-l-rose-400 bg-rose-50/30',
-  'border-l-teal-400 bg-teal-50/30',
-  'border-l-orange-400 bg-orange-50/30',
-  'border-l-purple-400 bg-purple-50/30',
-  'border-l-blue-400 bg-blue-50/30',
-  'border-l-cyan-400 bg-cyan-50/30',
-  'border-l-yellow-400 bg-white',
-  'border-l-pink-400 bg-pink-50/30'
 ];
 
 // High-end color scheme pairing for each month's floating bubble and node
@@ -159,6 +140,26 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
     return startPercent + (cumulativeWeight / sumIntervalWeights) * totalSpace;
   };
 
+  const estimateWrappedLines = (text: string, charsPerLine: number) => {
+    if (!text.trim()) return 1;
+    return text.split('\n').reduce((total, line) => (
+      total + Math.max(1, Math.ceil(line.length / charsPerLine))
+    ), 0);
+  };
+
+  const maxMilestoneCardHeight = Math.max(
+    96,
+    ...milestones.map((milestone) => {
+      const parsed = parseGoalText(annualGoals[milestone.month] || '');
+      const titleLines = estimateWrappedLines(parsed.title, 16);
+      const descriptionLines = estimateWrappedLines(parsed.description, 20);
+      return 72 + titleLines * 20 + descriptionLines * 18;
+    })
+  );
+  const timelineLaneHeight = maxMilestoneCardHeight + 18;
+  const timelineAxisTop = timelineLaneHeight + 24;
+  const timelineCanvasHeight = timelineAxisTop + 60 + timelineLaneHeight + 12;
+
   // Drag handles
   const handleDragStart = (e: React.DragEvent, id: string) => {
     setDraggedMilestoneId(id);
@@ -251,8 +252,8 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
       </div>
 
       {/* NEW Interactive Horizontal Timeline Tracker */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-xs" id="annual-goal-timeline-panel">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4 mb-6">
+      <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs" id="annual-goal-timeline-panel">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-500" />
@@ -275,23 +276,27 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
         </div>
 
         {/* Timeline Canvas Box */}
-        <div className="pb-6 overflow-hidden">
-          <div className="relative w-full min-w-0 h-[390px] px-4 xl:px-8 select-none" id="timeline-inner-line-container">
+        <div className="pb-3 overflow-visible">
+          <div
+            className="relative w-full min-w-0 px-4 xl:px-8 select-none"
+            id="timeline-inner-line-container"
+            style={{ height: `${timelineCanvasHeight}px` }}
+          >
             
             {/* Start Diamond Node (◆) */}
-            <div className="absolute left-[1.5%] top-[159px] text-slate-800 text-[20px] z-20">◆</div>
+            <div className="absolute left-[1.5%] text-slate-800 text-[20px] z-20" style={{ top: `${timelineAxisTop - 11}px` }}>◆</div>
             
             {/* Horizontal Continuous Axis Line */}
-            <div className="absolute left-[3%] right-[5%] top-[170px] h-[3px] bg-slate-800 z-10" />
+            <div className="absolute left-[3%] right-[5%] h-[3px] bg-slate-800 z-10" style={{ top: `${timelineAxisTop}px` }} />
             
             {/* End Arrow Node (▶) */}
-            <div className="absolute right-[3.8%] top-[162px] text-slate-800 text-[18px] z-20 font-bold">▶</div>
+            <div className="absolute right-[3.8%] text-slate-800 text-[18px] z-20 font-bold" style={{ top: `${timelineAxisTop - 8}px` }}>▶</div>
 
             {/* Quarter Markers (Q1, Q2, Q3, Q4) */}
-            <div className="absolute font-mono font-extrabold text-slate-400 text-xs tracking-wider bg-slate-50/80 border border-slate-200/50 px-2 py-0.5 rounded-md" style={{ left: '9.5%', top: '124px' }}>Q1</div>
-            <div className="absolute font-mono font-extrabold text-slate-400 text-xs tracking-wider bg-slate-50/80 border border-slate-200/50 px-2 py-0.5 rounded-md" style={{ left: '33.5%', top: '124px' }}>Q2</div>
-            <div className="absolute font-mono font-extrabold text-slate-400 text-xs tracking-wider bg-slate-50/80 border border-slate-200/50 px-2 py-0.5 rounded-md" style={{ left: '57.5%', top: '124px' }}>Q3</div>
-            <div className="absolute font-mono font-extrabold text-slate-400 text-xs tracking-wider bg-slate-50/80 border border-slate-200/50 px-2 py-0.5 rounded-md" style={{ left: '81.5%', top: '124px' }}>Q4</div>
+            <div className="absolute font-mono font-extrabold text-slate-400 text-xs tracking-wider bg-slate-50/80 border border-slate-200/50 px-2 py-0.5 rounded-md" style={{ left: '9.5%', top: `${timelineAxisTop - 38}px` }}>Q1</div>
+            <div className="absolute font-mono font-extrabold text-slate-400 text-xs tracking-wider bg-slate-50/80 border border-slate-200/50 px-2 py-0.5 rounded-md" style={{ left: '33.5%', top: `${timelineAxisTop - 38}px` }}>Q2</div>
+            <div className="absolute font-mono font-extrabold text-slate-400 text-xs tracking-wider bg-slate-50/80 border border-slate-200/50 px-2 py-0.5 rounded-md" style={{ left: '57.5%', top: `${timelineAxisTop - 38}px` }}>Q3</div>
+            <div className="absolute font-mono font-extrabold text-slate-400 text-xs tracking-wider bg-slate-50/80 border border-slate-200/50 px-2 py-0.5 rounded-md" style={{ left: '81.5%', top: `${timelineAxisTop - 38}px` }}>Q4</div>
 
             {/* Drag and Drop Month Tick Drop Zones */}
             {Array.from({ length: 12 }).map((_, idx) => {
@@ -306,15 +311,23 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
                   onDragOver={(e) => handleDragOver(e, monthNum)}
                   onDragLeave={() => setHoveredDropMonth(null)}
                   onDrop={(e) => handleDrop(e, monthNum)}
-                  className={`absolute w-20 h-[300px] top-[20px] rounded-xl border-2 transition-all duration-200 z-10 ${
+                  className={`absolute w-20 rounded-xl border-2 transition-all duration-200 z-10 ${
                     isHovered 
                       ? 'bg-amber-50/30 border-amber-300 border-dashed shadow-inner scale-102' 
                       : 'border-transparent'
                   }`}
-                  style={{ left: `${xPos}%`, transform: 'translateX(-50%)' }}
+                  style={{
+                    left: `${xPos}%`,
+                    top: '8px',
+                    height: `${timelineCanvasHeight - 16}px`,
+                    transform: 'translateX(-50%)'
+                  }}
                 >
-                  {/* Axis Ticks & Labels positioned relative to the center line (150px relative to container) */}
-                  <div className="absolute top-[150px] left-1/2 -translate-x-1/2 flex flex-col items-center select-none">
+                  {/* Axis Ticks & Labels positioned relative to the timeline axis */}
+                  <div
+                    className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center select-none"
+                    style={{ top: `${timelineAxisTop - 12}px` }}
+                  >
                     <div className="w-[2px] h-[8px] bg-slate-800" />
                     <span className={`text-[12px] font-sans font-bold mt-1.5 px-1.5 py-0.5 rounded-md transition-all whitespace-nowrap ${
                       isCurrent 
@@ -341,13 +354,13 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
                   {/* Dashed connector line */}
                   {isUp ? (
                     <div
-                      className="absolute border-l-2 border-dashed border-slate-350 w-0 h-[80px] pointer-events-none z-20"
-                      style={{ left: `${xPos}%`, top: '90px', transform: 'translateX(-50%)' }}
+                      className="absolute border-l-2 border-dashed border-slate-350 w-0 h-[40px] pointer-events-none z-20"
+                      style={{ left: `${xPos}%`, top: `${timelineAxisTop - 40}px`, transform: 'translateX(-50%)' }}
                     />
                   ) : (
                     <div
-                      className="absolute border-l-2 border-dashed border-slate-350 w-0 h-[80px] pointer-events-none z-20"
-                      style={{ left: `${xPos}%`, top: '172px', transform: 'translateX(-50%)' }}
+                      className="absolute border-l-2 border-dashed border-slate-350 w-0 h-[40px] pointer-events-none z-20"
+                      style={{ left: `${xPos}%`, top: `${timelineAxisTop + 2}px`, transform: 'translateX(-50%)' }}
                     />
                   )}
 
@@ -355,7 +368,7 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
                   <button
                     onClick={() => handleTimelineClick(milestone.month)}
                     className={`absolute w-4.5 h-4.5 rounded-full border-2 border-slate-850 shadow-xs z-30 transition-all cursor-pointer hover:scale-130 focus:outline-hidden hover:ring-4 hover:ring-indigo-100 ${color.nodeBg}`}
-                    style={{ left: `${xPos}%`, top: '161px', transform: 'translateX(-50%)' }}
+                    style={{ left: `${xPos}%`, top: `${timelineAxisTop - 9}px`, transform: 'translateX(-50%)' }}
                     title={`点击定位到${milestone.month}月`}
                   />
 
@@ -365,10 +378,12 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
                     onDragStart={(e) => handleDragStart(e, milestone.id)}
                     onDragEnd={handleDragEnd}
                     onClick={() => handleTimelineClick(milestone.month)}
-                    className={`absolute w-[148px] 2xl:w-[168px] min-h-[92px] p-3 rounded-xl border shadow-sm hover:shadow-md cursor-grab active:cursor-grabbing transition-all duration-200 select-none z-30 group ${color.bg}`}
+                    className={`absolute w-[168px] min-h-[92px] p-2.5 rounded-xl border shadow-sm hover:shadow-md cursor-grab active:cursor-grabbing transition-all duration-200 select-none z-30 group ${color.bg}`}
                     style={{
                       left: `${xPos}%`,
-                      top: isUp ? '10px' : '265px',
+                      ...(isUp
+                        ? { bottom: `${timelineCanvasHeight - (timelineAxisTop - 40)}px` }
+                        : { top: `${timelineAxisTop + 42}px` }),
                       transform: 'translateX(-50%)',
                       opacity: draggedMilestoneId === milestone.id ? 0.4 : 1
                     }}
@@ -411,13 +426,13 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
                           ×
                         </button>
                       </div>
-                      <div className="text-[12px] font-sans font-bold text-slate-800 truncate" title={parsedGoal.title}>
+                      <div className="text-[12px] font-sans font-bold text-slate-800 whitespace-pre-wrap break-words leading-snug" title={parsedGoal.title}>
                         {parsedGoal.title.trim() ? parsedGoal.title : <span className="text-slate-400 italic font-normal text-[11px]">(双击下方卡片填写标题)</span>}
                       </div>
                     </div>
 
                     {/* Draggable live goals description placeholder */}
-                    <p className="text-[10px] font-sans font-medium text-slate-500 leading-normal line-clamp-2 text-left select-none break-all pr-0.5" title={parsedGoal.description}>
+                    <p className="text-[10px] font-sans font-medium text-slate-500 leading-relaxed whitespace-pre-wrap text-left select-none break-words pr-0.5" title={parsedGoal.description}>
                       {parsedGoal.description.trim() ? parsedGoal.description : (
                         <span className="text-slate-400 italic font-normal text-[9.5px] block text-center py-0.5">
                           (暂无详细任务说明)
@@ -438,7 +453,6 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
         {Array.from({ length: 12 }).map((_, index) => {
           const monthNum = index + 1;
           const goalText = annualGoals[monthNum] || '';
-          const customColorClass = PASTEL_COLORS[index];
           const isTargetAndHighlighted = highlightedMonth === monthNum;
           
           const isMilestone = milestones.some(m => m.month === monthNum);
@@ -455,7 +469,11 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
           return (
             <div
               key={monthNum}
-              className={`p-5 rounded-2xl border border-slate-100 border-l-4 shadow-xs transition-with-ring duration-300 hover:shadow-md hover:scale-[1.01] flex flex-col justify-between min-h-[320px] group bg-white ${customColorClass} ${
+              className={`p-5 rounded-2xl border shadow-xs transition-with-ring duration-300 hover:shadow-md hover:scale-[1.01] flex flex-col justify-between min-h-[320px] group ${
+                isMilestone
+                  ? 'bg-amber-50/70 border-amber-200'
+                  : 'bg-white border-slate-100'
+              } ${
                 isTargetAndHighlighted ? 'ring-4 ring-indigo-500/30 scale-[1.03] border-indigo-500 z-10' : ''
               }`}
               id={`annual-month-card-${monthNum}`}

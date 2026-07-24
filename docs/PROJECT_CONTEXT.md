@@ -84,7 +84,7 @@ possible. Change `src/types.ts` first when the data shape changes.
 ## API Contract
 
 - `GET /api/db-status`
-- `POST /api/auth/register`: `{ username, password }`
+- `POST /api/auth/register`: `{ username, password }`, returns `{ token, user }` for automatic sign-in
 - `POST /api/auth/login`: `{ username, password }`
 - `POST /api/auth/change-password`: `{ username, oldPassword, newPassword }`
 - `GET /api/auth/me`: bearer token required
@@ -104,6 +104,7 @@ Auth facts:
 - Auth token key: `integration_planner_auth_token_v1`.
 - Browser backup key: `integration_planner_app_data_v1`.
 - On boot, `App.tsx` validates token with `/api/auth/me`, then loads `/api/planner`.
+- A successful registration stores the returned token immediately, signs the user in, and opens the annual-goal view; accounts without planner data also default to the annual-goal view.
 - `triggerSave(updatedData)` updates React state and saves the full planner object.
 - With token, the app posts to `/api/planner` and writes localStorage backup.
 - Without token or on network error, the app writes localStorage fallback.

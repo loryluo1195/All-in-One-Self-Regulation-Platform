@@ -51,7 +51,7 @@ npm run admin:reset-password -- <用户名> <新密码>
 ## API Contract
 
 - `GET /api/db-status`: returns storage mode and Supabase setup SQL.
-- `POST /api/auth/register`: `{ username, password }`.
+- `POST /api/auth/register`: `{ username, password }`, returns `{ token, user }` and starts an authenticated session.
 - `POST /api/auth/login`: `{ username, password }`, returns `{ token, user }`.
 - `GET /api/auth/me`: requires `Authorization: Bearer <token>`.
 - `POST /api/auth/logout`: optional bearer token.

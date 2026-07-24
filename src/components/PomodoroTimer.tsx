@@ -11,8 +11,7 @@ import {
   ChevronRight,
   TrendingUp,
   Award,
-  Zap,
-  BookOpen
+  Zap
 } from 'lucide-react';
 import { PomodoroSession, PomodoroTimerCommand, PomodoroTimerSnapshot, WeeklySchedule } from '../types';
 
@@ -188,7 +187,6 @@ export default function PomodoroTimer({
   // Dialog & History view states
   const [showHistory, setShowHistory] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [showTipBanner, setShowTipBanner] = useState(true);
 
   const todayDayIndex = useMemo(() => {
     const start = new Date(`${selectedWeekStartDate}T12:00:00`);
@@ -584,7 +582,7 @@ export default function PomodoroTimer({
         </div>
 
         {/* Action button controls */}
-        <div className="flex flex-col items-center gap-4 w-full max-w-sm">
+        <div className="flex flex-col items-center gap-4 w-full max-w-lg">
           <div className="flex items-center justify-center gap-3.5 w-full">
             {/* Reset button */}
             <button
@@ -642,8 +640,8 @@ export default function PomodoroTimer({
           </div>
 
           {/* Sound Type Selection Pill indicator */}
-          <div className="flex flex-wrap items-center justify-center gap-1.5">
-            <span className="text-[10px] text-slate-400 font-bold font-sans">🔊 背景白噪音：</span>
+          <div className="flex flex-nowrap items-center justify-center gap-1 w-full max-w-full overflow-x-auto pb-1" id="sound-selector-row">
+            <span className="text-[10px] text-slate-400 font-bold font-sans shrink-0">🔊 背景白噪音：</span>
             {[
               { id: 'none', label: '无音效' },
               { id: 'white-noise', label: '白噪音' },
@@ -654,10 +652,10 @@ export default function PomodoroTimer({
               <button
                 key={sound.id}
                 onClick={() => setSoundType(sound.id as any)}
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-md border transition-all cursor-pointer ${
+                className={`text-[10px] font-bold px-2 py-1 rounded-md border transition-all cursor-pointer shrink-0 ${
                   soundType === sound.id
-                    ? 'bg-teal-50 border-teal-200 text-teal-600'
-                    : 'bg-transparent border-transparent text-slate-400 hover:text-slate-500'
+                    ? 'sound-option-active'
+                    : 'sound-option-inactive bg-transparent border-transparent text-slate-400 hover:text-slate-500'
                 }`}
               >
                 {sound.label}
@@ -694,32 +692,6 @@ export default function PomodoroTimer({
         </div>
       </div>
 
-      {/* 2-Minute explanation Banner from Image 3 */}
-      {showTipBanner && (
-        <div className="bg-gradient-to-br from-indigo-500/5 to-sky-500/10 border border-indigo-100 p-4 rounded-3xl relative flex items-start gap-3 shadow-2xs">
-          <button
-            onClick={() => setShowTipBanner(false)}
-            className="absolute top-3.5 right-3.5 text-slate-400 hover:text-slate-600 font-bold text-xs cursor-pointer p-0.5"
-            title="关闭引导"
-          >
-            ×
-          </button>
-          <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-2xl shrink-0 mt-0.5">
-            <BookOpen className="w-4 h-4" />
-          </div>
-          <div className="text-left pr-5">
-            <h4 className="text-xs font-bold text-indigo-900 flex items-center gap-1">
-              <span>2分钟了解番茄自律工作法</span>
-              <span className="text-[9px] bg-indigo-600 text-white px-1 py-0.2 rounded-sm font-normal">核心</span>
-            </h4>
-            <p className="text-[10.5px] text-slate-500 leading-relaxed mt-1 font-medium">
-              1. <b>选择一件事：</b>在上方选择周计划内的任务；
-              2. <b>专注25分钟：</b>保持极度专注，不看手机，不切换软件；
-              3. <b>短暂休息5分钟：</b>番茄钟响起后，闭眼、深呼吸或倒杯水。每4个番茄后可多休息15分钟。
-            </p>
-          </div>
-        </div>
-      )}
       </div>
 
       {/* Help Modal */}

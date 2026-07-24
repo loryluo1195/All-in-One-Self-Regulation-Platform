@@ -152,7 +152,7 @@ Supabase / 本地 JSON fallback
 ## API 概览
 
 - `GET /api/db-status`：查看当前数据库连接状态。
-- `POST /api/auth/register`：注册账号。
+- `POST /api/auth/register`：注册账号并返回登录令牌，前端会自动进入已登录状态。
 - `POST /api/auth/login`：登录账号。
 - `POST /api/auth/change-password`：修改密码。
 - `GET /api/auth/me`：校验当前登录态。

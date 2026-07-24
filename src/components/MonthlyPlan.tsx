@@ -222,21 +222,21 @@ export default function MonthlyPlan({
 
       {/* Grid Table Container */}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden" id="month-habit-table-box">
-        <div className="overflow-x-auto min-w-full min-h-[220px]">
-          <table className="w-full text-left table-fixed border-collapse" style={{ minWidth: '1060px' }}>
+        <div className="overflow-x-hidden min-w-full min-h-[220px]">
+          <table className="w-full text-left table-fixed border-collapse">
             <thead>
               {/* Row 1: Day numbers */}
-              <tr className="bg-slate-50/50 border-b border-slate-100 text-xs font-mono">
-                <th className="p-3 text-slate-400 font-medium text-center w-[50px]">序号</th>
-                <th className="p-3 text-slate-500 font-semibold w-[180px]">备考/日常习惯</th>
-                <th className="p-3 text-slate-500 font-semibold text-center w-[85px] border-l border-slate-100/60">完成进度</th>
+              <tr className="bg-slate-50/50 border-b border-slate-100 text-[10px] font-mono">
+                <th className="px-1 py-2.5 text-slate-400 font-medium text-center w-[42px]">序号</th>
+                <th className="px-2.5 py-2.5 text-slate-500 font-semibold w-[176px]">备考/日常习惯</th>
+                <th className="px-1 py-2.5 text-slate-500 font-semibold text-center w-[72px] border-l border-slate-100/60">进度</th>
                 {daysArray.map(day => {
                   const { isWeekend } = getWeekdayInfo(day);
                   const holidayName = getChineseHoliday(year, monthPlan.month, day);
                   return (
                     <th
                       key={day}
-                      className={`p-1.5 text-center font-bold border-l border-slate-100/60 w-[32px] relative group/holiday cursor-help transition-colors ${
+                      className={`px-0 py-2 text-center font-bold border-l border-slate-100/60 relative group/holiday cursor-help transition-colors ${
                         holidayName
                           ? 'text-rose-600 bg-rose-50/60 border-rose-100'
                           : isWeekend
@@ -254,14 +254,14 @@ export default function MonthlyPlan({
                     </th>
                   );
                 })}
-                <th className="p-1.5 text-slate-500 font-bold text-center w-[45px] border-l border-slate-100/60">✔️</th>
-                <th className="p-1.5 text-slate-500 font-bold text-center w-[45px] border-l border-slate-100/60">❌</th>
+                <th className="px-0 py-2 text-slate-500 font-bold text-center w-[32px] border-l border-slate-100/60">✔</th>
+                <th className="px-0 py-2 text-slate-500 font-bold text-center w-[32px] border-l border-slate-100/60">✕</th>
               </tr>
               {/* Row 2: Weekday strings */}
-              <tr className="bg-slate-50/20 border-b border-slate-100 text-[10px] font-sans">
+              <tr className="bg-slate-50/20 border-b border-slate-100 text-[9px] font-sans">
                 <th className="p-1 text-center bg-slate-100/10"></th>
                 <th className="p-1 bg-slate-100/10"></th>
-                <th className="p-1 text-slate-400 text-right pr-2.5 italic font-normal border-l border-slate-100/40">星期:</th>
+                <th className="p-1 text-slate-400 text-center italic font-normal border-l border-slate-100/40">星期</th>
                 {daysArray.map(day => {
                   const { text, isWeekend } = getWeekdayInfo(day);
                   const holidayName = getChineseHoliday(year, monthPlan.month, day);
@@ -308,10 +308,10 @@ export default function MonthlyPlan({
                 return (
                   <tr key={habit.id} className="hover:bg-slate-50/40 transition-colors group">
                     {/* Index */}
-                    <td className="p-2 text-center text-xs font-mono text-slate-400 bg-slate-50/15">{rIdx + 1}</td>
+                    <td className="px-1 py-2 text-center text-[10px] font-mono text-slate-400 bg-slate-50/15">{rIdx + 1}</td>
                     
                     {/* Habit name with quick edit */}
-                    <td className="p-2 text-sm text-slate-700 w-[180px] truncate max-w-[180px]">
+                    <td className="px-2.5 py-2.5 text-xs text-slate-700 w-[176px] truncate max-w-[176px]">
                       {editingHabitId === habit.id ? (
                         <div className="flex items-center gap-1">
                           <input
@@ -356,15 +356,15 @@ export default function MonthlyPlan({
                     </td>
 
                     {/* Completion progress visual stage selector (editable through click-to-select popover) */}
-                    <td className="p-2 text-center text-xs border-l border-slate-100/60 w-[85px] bg-slate-50/5 relative">
+                    <td className="px-1 py-2.5 text-center text-xs border-l border-slate-100/60 w-[72px] bg-slate-50/5 relative">
                       <div 
                         onClick={() => {
                           setEditingProgressId(editingProgressId === habit.id ? null : habit.id);
                         }}
-                        className="mx-auto cursor-pointer select-none group/progress inline-flex items-center justify-center p-1.5 rounded-xl hover:bg-slate-100 active:scale-95 transition-all"
+                        className="mx-auto cursor-pointer select-none group/progress inline-flex items-center justify-center p-1 rounded-xl hover:bg-slate-100 active:scale-95 transition-all"
                         title={`当前进度: ${getProgressLabel(habit.progress)}。点击更改。`}
                       >
-                        {renderProgressIcon(habit.progress, 20)}
+                        {renderProgressIcon(habit.progress, 17)}
                       </div>
 
                       {editingProgressId === habit.id && (
@@ -442,7 +442,7 @@ export default function MonthlyPlan({
                               onToggleCheck(habit.id, day);
                             }
                           }}
-                          className={`p-1 text-center select-none border-l border-slate-100/50 transition-all ${
+                          className={`p-0 text-center select-none border-l border-slate-100/50 transition-all ${
                             hasHabitName
                               ? `cursor-pointer hover:bg-slate-100/60 ${
                                   holidayName
@@ -455,13 +455,13 @@ export default function MonthlyPlan({
                           }`}
                           title={hasHabitName ? (holidayName ? `${holidayName}假期` : undefined) : '请先填写自定义习惯内容'}
                         >
-                          <div className="flex items-center justify-center h-6 w-full">
+                          <div className="flex items-center justify-center h-8 w-full">
                             {hasHabitName && isChecked ? (
-                              <div className="bg-emerald-500 text-white rounded-md p-0.5 flex items-center justify-center w-5 h-5 shadow-xs scale-102 transition-transform">
-                                <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                              <div className="bg-emerald-500 text-white rounded-sm flex items-center justify-center w-[18px] h-[18px] shadow-xs scale-102 transition-transform">
+                                <Check className="w-3 h-3" strokeWidth={3} />
                               </div>
                             ) : (
-                              <div className="border border-slate-200 hover:border-emerald-300 rounded-md w-5 h-5 transition-colors" />
+                              <div className="border border-slate-200 hover:border-emerald-300 rounded-sm w-[18px] h-[18px] transition-colors" />
                             )}
                           </div>
                         </td>
@@ -469,11 +469,11 @@ export default function MonthlyPlan({
                     })}
 
                     {/* Total checks */}
-                    <td className="p-2 text-center text-xs font-semibold text-emerald-600 border-l border-slate-100 bg-emerald-50/10 font-mono">
+                    <td className="px-0 py-2 text-center text-[10px] font-semibold text-emerald-600 border-l border-slate-100 bg-emerald-50/10 font-mono">
                       {checkCount}
                     </td>
                     {/* Total unchecks */}
-                    <td className="p-2 text-center text-xs font-semibold text-slate-400 border-l border-slate-100 bg-slate-50/20 font-mono">
+                    <td className="px-0 py-2 text-center text-[10px] font-semibold text-slate-400 border-l border-slate-100 bg-slate-50/20 font-mono">
                       {uncheckCount}
                     </td>
                   </tr>

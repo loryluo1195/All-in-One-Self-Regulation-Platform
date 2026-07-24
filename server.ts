@@ -550,7 +550,17 @@ app.post('/api/auth/register', async (req, res) => {
       return res.status(500).json({ error: '账号保存失败，请稍后重试' });
     }
 
-    return res.json({ success: true, message: '注册成功！' });
+    const token = createSessionToken(newUser);
+
+    return res.json({
+      success: true,
+      message: '注册成功！',
+      token,
+      user: {
+        id: newUser.id,
+        username: newUser.username
+      }
+    });
   } catch (err: any) {
     console.error('Registration error:', err);
     return res.status(500).json({ error: '服务器内部错误，请稍后重试' });

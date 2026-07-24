@@ -39,6 +39,7 @@ import WeeklyPlan from './components/WeeklyPlan';
 import PomodoroTimer from './components/PomodoroTimer';
 import DataAnalysis from './components/DataAnalysis';
 import ConfirmModal from './components/ConfirmModal';
+import loginIllustration from '../参考图/登录页装饰插图.jpg';
 
 // Keys for LocalStorage backup
 const LOCAL_STORAGE_KEY = 'integration_planner_app_data_v1';
@@ -224,6 +225,7 @@ export default function App() {
           // Fresh user - save the default seed data immediately to server
           const seed = getInitialSeedData();
           setPlannerData(seed);
+          setActiveTab('annual');
           await savePlannerDataToServer(seed, activeToken);
         }
       }
@@ -326,17 +328,22 @@ export default function App() {
         throw new Error(resData.error || '请求失败，请稍后重试');
       }
 
-      if (authView === 'login') {
+      if (authView === 'login' || authView === 'register') {
+        if (!resData.token || !resData.user) {
+          throw new Error('认证响应不完整，请稍后重试');
+        }
+
         localStorage.setItem(AUTH_TOKEN_KEY, resData.token);
         setToken(resData.token);
         setUser(resData.user);
-        triggerToast('登录成功！欢迎回来！');
+        if (authView === 'register') {
+          setActiveTab('annual');
+          triggerToast('注册成功！已为你自动登录。');
+        } else {
+          triggerToast('登录成功！欢迎回来！');
+        }
         // Fetch fresh data for logged in user
         await fetchPlannerData(resData.token);
-      } else if (authView === 'register') {
-        triggerToast('注册成功！请使用刚注册的账号进行登录。');
-        setAuthView('login');
-        setAuthPassword('');
       } else {
         triggerToast('密码修改成功，请使用新密码重新登录。');
         setAuthView('login');
@@ -682,7 +689,7 @@ export default function App() {
   // Show beautiful loading screen while verifying session
   if (isAuthLoading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center text-white antialiased">
+      <div className="min-h-screen flex flex-col items-center justify-center text-white antialiased auth-loading-screen">
         <div className="flex flex-col items-center gap-4">
           <div className="p-4 bg-indigo-600 rounded-2xl shadow-lg shadow-indigo-500/20 animate-spin">
             <RefreshCw className="w-8 h-8 text-white" />
@@ -696,16 +703,22 @@ export default function App() {
   // If user is not logged in, show the Auth Page (Login & Register website style!)
   if (!user) {
     return (
-      <div className="min-h-screen bg-slate-950 antialiased selection:bg-indigo-500 selection:text-white">
-        <div className="min-h-screen w-full max-w-6xl mx-auto px-6 py-10 lg:px-10 flex items-center">
-          <div className="grid w-full grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-10 lg:gap-14 items-center">
-            <section className="text-white text-left space-y-8">
-              <div className="space-y-4 max-w-xl">
-                <h1 className="text-4xl lg:text-5xl font-sans font-black tracking-tight leading-tight">
-                  一体化日程自律管理
+      <div className="min-h-screen antialiased selection:bg-orange-500 selection:text-white" id="auth-page">
+        <div className="min-h-screen w-full flex items-stretch">
+          <div className="grid w-full grid-cols-1 lg:grid-cols-2 items-stretch">
+            <section className="text-white text-center space-y-8" id="auth-visual-panel">
+              <div className="space-y-3 max-w-xl mx-auto">
+                <img
+                  src={loginIllustration}
+                  alt="书本、绿植与热饮组成的自律学习场景"
+                  className="w-full object-cover"
+                  id="auth-visual-image"
+                />
+                <h1 className="text-4xl font-sans font-black tracking-tight leading-tight">
+                  自律即自由
                 </h1>
-                <p className="text-sm lg:text-base text-slate-400 leading-7 font-medium">
-                  统一管理年度目标、月度习惯、周计划和番茄专注记录。登录后可跨设备同步你的长期自律计划与复盘数据。
+                <p className="text-sm text-amber-100/90 font-semibold tracking-wide">
+                  一站式目标与日程管理平台
                 </p>
               </div>
 
@@ -727,19 +740,26 @@ export default function App() {
                   <p className="text-[11px] text-slate-500 font-bold mt-1">专注复盘</p>
                 </div>
               </div>
+              <p className="text-xs text-amber-300/80 italic tracking-wider">每一次坚持，都在靠近目标</p>
             </section>
 
-            <div className="w-full max-w-lg lg:justify-self-end" id="auth-card-container">
-              <div className="mb-6 text-left lg:text-center">
-                <h2 className="text-2xl font-sans font-black tracking-tight text-white">
-                  {authView === 'change-password' ? '修改账号密码' : '欢迎回来'}
-                </h2>
-                <p className="text-xs text-slate-500 mt-2">
-                  {authView === 'change-password'
-                    ? '验证旧密码后设置新的登录密码。'
-                    : '请登录或创建账号，继续同步保存你的自律计划。'}
-                </p>
-              </div>
+            <div className="w-full" id="auth-form-panel">
+              <div className="w-full max-w-md" id="auth-card-container">
+                <div className="auth-brand-badge">
+                  <span className="auth-brand-icon"><Clock className="w-5 h-5" /></span>
+                  <span>自律管理</span>
+                  <em>V2.0</em>
+                </div>
+                <div className="mb-6 text-left">
+                  <h2 className="text-2xl font-sans font-black tracking-tight text-slate-800">
+                    {authView === 'change-password' ? '修改账号密码' : '欢迎回来，行动派'}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-2">
+                    {authView === 'change-password'
+                      ? '验证旧密码后设置新的登录密码。'
+                      : '登录你的专属自律空间，继续向目标前进。'}
+                  </p>
+                </div>
 
               {/* Form Card */}
               <div className="bg-slate-900 border border-slate-800 rounded-3xl p-7 lg:p-8 shadow-2xl relative overflow-hidden">
@@ -902,9 +922,10 @@ export default function App() {
               </div>
 
               {/* Prompt footer */}
-              <p className="text-center text-[11px] text-slate-500 mt-6 font-mono">
-                Secure Backend Connection • Verified SHA512 encryption
-              </p>
+                <p className="text-center text-[11px] text-slate-400 mt-6">
+                  数据加密 · 云端同步 · 隐私安全
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -914,7 +935,7 @@ export default function App() {
 
   // LOGGED IN DASHBOARD VIEW
   return (
-    <div className="min-h-screen bg-slate-50/70 pb-16 antialiased selection:bg-indigo-500 selection:text-white">
+    <div className="min-h-screen pb-16 antialiased selection:bg-orange-500 selection:text-white" id="dashboard-shell">
       
       {/* Dynamic Toast and notifications */}
       {showNotification && (
@@ -935,7 +956,7 @@ export default function App() {
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-sans font-bold tracking-tight">一体化日程自律管理</h1>
+                <h1 className="text-lg font-sans font-bold tracking-tight">自律管理</h1>
                 
                 {/* Real-time Cloud Synced indicator */}
                 <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700/50">
@@ -1042,7 +1063,7 @@ export default function App() {
             >
               <div className="flex items-center gap-2">
                 <Target className="w-4 h-4" />
-                <span>一、年目标</span>
+                <span>年目标</span>
                 {activeTab === 'annual' && <div className="w-1.5 h-1.5 bg-rose-500 rounded-full animate-pulse" />}
               </div>
             </button>
@@ -1059,7 +1080,7 @@ export default function App() {
             >
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4" />
-                <span>二、月自律打卡表</span>
+                <span>月打卡</span>
                 {activeTab === 'monthly' && <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />}
               </div>
             </button>
@@ -1076,7 +1097,7 @@ export default function App() {
             >
               <div className="flex items-center gap-2">
                 <CalendarDays className="w-4 h-4" />
-                <span>三、周时间子计划</span>
+                <span>周计划</span>
                 {activeTab === 'weekly' && <div className="w-1.5 h-1.5 bg-indigo-500 rounded-full animate-pulse" />}
               </div>
             </button>
@@ -1093,7 +1114,7 @@ export default function App() {
             >
               <div className="flex items-center gap-2">
                 <Timer className="w-4 h-4 animate-spin-slow" />
-                <span>四、番茄时间钟</span>
+                <span>番茄钟</span>
                 {activeTab === 'pomodoro' && <div className="w-1.5 h-1.5 bg-teal-500 rounded-full animate-pulse" />}
               </div>
             </button>
@@ -1110,7 +1131,7 @@ export default function App() {
             >
               <div className="flex items-center gap-2">
                 <BarChart2 className="w-4 h-4" />
-                <span>五、数据分析</span>
+                <span>数据分析</span>
                 {activeTab === 'analysis' && <div className="w-1.5 h-1.5 bg-sky-500 rounded-full animate-pulse" />}
               </div>
             </button>
@@ -1120,7 +1141,7 @@ export default function App() {
       </header>
 
       {/* Main Sub-Body Content Grid Panel */}
-      <main className={`${APP_SHELL_CLASS} mt-8`}>
+      <main className={`${APP_SHELL_CLASS} mt-8`} id="app-main-content">
         {activeTab === 'annual' && (
           <AnnualPlan
             annualGoals={plannerData.annualGoals}

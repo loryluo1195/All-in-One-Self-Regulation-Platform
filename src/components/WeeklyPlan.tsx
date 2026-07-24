@@ -44,7 +44,7 @@ const WEEKDAY_CARD_COLORS = [
 ];
 
 const TIMETABLE_GRID_STYLE = {
-  gridTemplateColumns: '110px repeat(7, 114px)'
+  gridTemplateColumns: 'minmax(96px, 110px) repeat(7, minmax(0, 1fr))'
 };
 
 export default function WeeklyPlan({
@@ -427,7 +427,7 @@ export default function WeeklyPlan({
               id="copy-week-to-next-btn"
             >
               <Copy className="w-3.5 h-3.5" />
-              <span>复制到下一周</span>
+              <span>本周计划复制到下一周</span>
             </button>
           )}
 
@@ -662,7 +662,7 @@ export default function WeeklyPlan({
                                 id={`cell-status-${dIdx}-${firstSlot.id}`}
                               >
                                 {block.status === 'completed' ? (
-                                  <div className="bg-emerald-500 text-white rounded-md p-0.5"><Check className="w-3 h-3" strokeWidth={3} /></div>
+                                  <div className="weekly-complete-check bg-emerald-500 text-white rounded-md p-0.5"><Check className="w-3 h-3" strokeWidth={3} /></div>
                                 ) : block.status === 'cancelled' ? (
                                   <div className="bg-rose-500 text-white rounded-md p-0.5"><X className="w-3 h-3" strokeWidth={3} /></div>
                                 ) : (
@@ -1008,7 +1008,7 @@ export default function WeeklyPlan({
                               }}
                               className={`py-1 text-[9px] font-mono rounded-md flex flex-col items-center justify-center cursor-pointer transition-all ${
                                 isChecked
-                                  ? 'bg-emerald-500 text-white font-bold'
+                                  ? 'weekly-habit-checked bg-emerald-500 text-white font-bold'
                                   : 'bg-white hover:bg-slate-100/60 border border-slate-150 text-slate-400'
                               }`}
                               title={`${day.month}月${day.dayNum}日 (${WEEKDAYS_CN[dIdx]}) - 点击打卡`}
