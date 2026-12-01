@@ -5,7 +5,8 @@
 
 import React, { useState } from 'react';
 import { 
-  Calendar, 
+  ChevronLeft,
+  ChevronRight,
   Target, 
   ArrowRight, 
   Sparkles, 
@@ -13,12 +14,14 @@ import {
   RotateCcw, 
   Star
 } from 'lucide-react';
-import { AnnualGoals, parseGoalText, GoalData } from '../types';
+import { AnnualGoals, parseGoalText } from '../types';
+import { getLocalMonth, getRecentPlanMonths, LEGACY_ANNUAL_YEAR } from '../utils';
 
 interface AnnualPlanProps {
-  annualGoals: AnnualGoals;
+  annualGoalsByYear: Record<number, AnnualGoals>;
   onChangeGoal: (month: number, text: string) => void;
-  onNavigateToMonth: (month: number) => void;
+  onNavigateToMonth: (year: number, month: number) => void;
+  onChangeYear: (year: number) => void;
   year: number;
 }
 
@@ -49,7 +52,31 @@ interface MilestoneState {
   dir: 'up' | 'down';
 }
 
-export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMonth, year }: AnnualPlanProps) {
+function defaultMilestones(year: number): MilestoneState[] {
+  if (year !== LEGACY_ANNUAL_YEAR) return [];
+  return [2, 4, 6, 8, 10, 12].map((month, index) => ({
+    id: `m${index + 1}`, month, dir: index % 2 === 0 ? 'up' : 'down'
+  }));
+}
+
+function readMilestones(year: number): MilestoneState[] {
+  try {
+    const saved = localStorage.getItem(`annual-milestone-config-v2-${year}`);
+    const parsed: unknown = saved ? JSON.parse(saved) : null;
+    if (Array.isArray(parsed)) {
+      return parsed.filter(item => item && typeof item.id === 'string' &&
+        Number.isInteger(item.month) && item.month >= 1 && item.month <= 12 &&
+        (item.dir === 'up' || item.dir === 'down'));
+    }
+  } catch {
+    // Fall back to the original layout if the local backup cannot be read.
+  }
+  return defaultMilestones(year);
+}
+
+export default function AnnualPlan({ annualGoalsByYear, onChangeGoal, onNavigateToMonth, onChangeYear, year }: AnnualPlanProps) {
+  const annualGoals = annualGoalsByYear[year] ?? {};
+  const [timelineMode, setTimelineMode] = useState<'recent' | 'year'>('recent');
   const [highlightedMonth, setHighlightedMonth] = useState<number | null>(null);
   
   // Drag and drop state
@@ -57,27 +84,17 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
   const [hoveredDropMonth, setHoveredDropMonth] = useState<number | null>(null);
 
   // Dynamic user milestone configurations, preserved in localStorage so they don't lose layouts
-  const [milestones, setMilestones] = useState<MilestoneState[]>(() => {
-    const saved = localStorage.getItem(`annual-milestone-config-v2-${year}`);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        console.error('Failed to parse milestone config from cache, using defaults', e);
-      }
-    }
-    // Default landmarks along the timeline
-    return [
-      { id: 'm1', month: 2, dir: 'up' },
-      { id: 'm2', month: 4, dir: 'down' },
-      { id: 'm3', month: 6, dir: 'up' },
-      { id: 'm4', month: 8, dir: 'down' },
-      { id: 'm5', month: 10, dir: 'up' },
-      { id: 'm6', month: 12, dir: 'down' },
-    ];
-  });
+  const [milestones, setMilestones] = useState(() => readMilestones(year));
 
-  const currentSystemMonth = new Date().getMonth() + 1; // 1-12
+  const today = getLocalMonth();
+  const currentSystemMonth = year === today.year ? today.month : null;
+  const recentMonths = timelineMode === 'recent' ? getRecentPlanMonths(annualGoalsByYear, year) : [];
+  const nearbyMilestones = new Map<number, MilestoneState[]>([[year, milestones]]);
+  for (const item of recentMonths) {
+    if (item.hasGoal && !nearbyMilestones.has(item.year)) {
+      nearbyMilestones.set(item.year, readMilestones(item.year));
+    }
+  }
   const filledCount = Array.from({ length: 12 }).filter((_, i) => {
     const parsed = parseGoalText(annualGoals[i + 1] || '');
     return parsed.title.trim().length > 0 || parsed.description.trim().length > 0;
@@ -202,14 +219,7 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
 
   // Reset helper
   const handleResetMilestones = () => {
-    const defaults: MilestoneState[] = [
-      { id: 'm1', month: 2, dir: 'up' },
-      { id: 'm2', month: 4, dir: 'down' },
-      { id: 'm3', month: 6, dir: 'up' },
-      { id: 'm4', month: 8, dir: 'down' },
-      { id: 'm5', month: 10, dir: 'up' },
-      { id: 'm6', month: 12, dir: 'down' },
-    ];
+    const defaults = defaultMilestones(year);
     setMilestones(defaults);
     localStorage.setItem(`annual-milestone-config-v2-${year}`, JSON.stringify(defaults));
   };
@@ -245,9 +255,30 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
             在下方 12 个月份框中输入您的年度大目标。系统会将这些目标 1:1 复制到您对应月份的“月度目标”中，无需重复填写。
           </p>
         </div>
-        <div className="flex items-center gap-2 text-xs font-mono px-3 py-1.5 bg-indigo-50 text-indigo-600 rounded-full w-fit">
-          <Calendar className="w-3.5 h-3.5" />
-          <span>目标与时间轴 1:1 同步中</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" aria-label="上一年" disabled={year <= 1900}
+            onMouseDown={event => event.preventDefault()}
+            className="rounded-lg border border-slate-200 p-2 disabled:opacity-40" onClick={() => onChangeYear(year - 1)}>
+            <ChevronLeft className="size-4" />
+          </button>
+          <input type="number" aria-label="年目标年份" defaultValue={year} min={1900} max={9999} required
+            onBlur={event => {
+              const input = event.currentTarget;
+              if (input.validity.valid) onChangeYear(input.valueAsNumber);
+              else input.value = String(year);
+            }}
+            onKeyDown={event => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                event.currentTarget.blur();
+              }
+            }}
+            className="w-24 rounded-lg border border-slate-200 px-2 py-1.5" />
+          <button type="button" aria-label="下一年" disabled={year >= 9999}
+            onMouseDown={event => event.preventDefault()}
+            className="rounded-lg border border-slate-200 p-2 disabled:opacity-40" onClick={() => onChangeYear(year + 1)}>
+            <ChevronRight className="size-4" />
+          </button>
         </div>
       </div>
 
@@ -260,23 +291,57 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
               <h3 className="text-sm font-sans font-bold text-slate-700">自律备考里程碑推进轴</h3>
             </div>
             <p className="text-xs text-slate-400">
-              ⚡ <b>自适应密度时间轴：</b>时间轴已启用<b>智能间距分配算法</b>，自动拉宽密集里程碑月份防止描述堆叠，空白月份自动压缩。按住气泡可<b>左右拖拽</b>改变月份。
+              {timelineMode === 'recent' ? '按时间顺序展示已填写的月计划，支持跨年。' : '按住里程碑气泡可左右拖拽，调整标记所在月份。'}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <button
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" aria-pressed={timelineMode === 'recent'} onClick={() => setTimelineMode('recent')}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm aria-pressed:bg-amber-100 aria-pressed:text-amber-900">近期计划</button>
+            <button type="button" aria-pressed={timelineMode === 'year'} onClick={() => setTimelineMode('year')}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm aria-pressed:bg-amber-100 aria-pressed:text-amber-900">查看所选年份</button>
+            {timelineMode === 'year' && <button
               onClick={handleResetMilestones}
               className="inline-flex items-center gap-1 text-[11px] font-sans font-medium bg-slate-50 hover:bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg border border-slate-200 transition-colors cursor-pointer"
               title="恢复初始的里程碑时间节点"
             >
               <RotateCcw className="w-3 h-3 text-slate-500" />
               重置节点分布
-            </button>
+            </button>}
           </div>
         </div>
 
         {/* Timeline Canvas Box */}
-        <div className="pb-3 overflow-visible">
+        {timelineMode === 'recent' ? (
+          recentMonths.length === 0 ? (
+            <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">近期暂无月计划，可在下方月份卡片填写目标。</p>
+          ) : (
+            <ol className="recent-plan-timeline" aria-label="近期月计划时间轴">
+              {recentMonths.map(({ year: goalYear, month, goal, hasGoal }) => {
+                const isMilestone = nearbyMilestones.get(goalYear)?.some(item => item.month === month);
+                const dateLabel = `${goalYear}.${String(month).padStart(2, '0')}`;
+                return (
+                  <li key={dateLabel} className={hasGoal ? 'recent-plan-month' : 'recent-plan-gap'}>
+                    <div className="recent-plan-date">
+                      <span aria-hidden="true" />
+                      <time dateTime={`${goalYear}-${String(month).padStart(2, '0')}`}>{dateLabel}</time>
+                    </div>
+                    {hasGoal && (
+                      <button type="button"
+                        className="recent-plan-card rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-amber-400"
+                        data-milestone={isMilestone || undefined}
+                        onClick={() => goalYear === year ? handleTimelineClick(month) : onNavigateToMonth(goalYear, month)}>
+                        {isMilestone && <span className="mb-1 block text-xs font-semibold text-amber-800">里程碑</span>}
+                        <span className="block font-semibold text-slate-800">{goal.title || '月度目标'}</span>
+                        {goal.description && <span className="mt-1 block whitespace-pre-wrap text-sm text-slate-600">{goal.description}</span>}
+                        <span className="mt-2 block text-xs text-amber-800">{goalYear === year ? '定位到目标' : '查看月计划明细'}</span>
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )
+        ) : <div className="pb-3 overflow-visible">
           <div
             className="relative w-full min-w-0 px-4 xl:px-8 select-none"
             id="timeline-inner-line-container"
@@ -445,7 +510,7 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
             })}
 
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* 12-Month Bento Grid */}
@@ -533,7 +598,7 @@ export default function AnnualPlan({ annualGoals, onChangeGoal, onNavigateToMont
 
               <div className="flex items-center justify-end pt-4 border-t border-dashed border-slate-100 mt-4">
                 <button
-                  onClick={() => onNavigateToMonth(monthNum)}
+                  onClick={() => onNavigateToMonth(year, monthNum)}
                   className="inline-flex items-center gap-1.5 text-sm text-indigo-500 font-medium hover:text-indigo-600 transition-colors cursor-pointer group-hover:translate-x-0.5 transform duration-200"
                   title={`点击展开编辑${monthNum}月精细计划`}
                   id={`annual-month-go-${monthNum}`}

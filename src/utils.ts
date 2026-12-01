@@ -3,7 +3,43 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { HabitItem, TimeSlotConfig } from './types';
+import { AnnualGoals, AppPlannerData, HabitItem, parseGoalText, TimeSlotConfig } from './types';
+
+export const LEGACY_ANNUAL_YEAR = 2026;
+
+export function getAnnualGoalsByYear(data: Pick<AppPlannerData, 'annualGoals' | 'annualGoalsByYear'>): Record<number, AnnualGoals> {
+  return {
+    [LEGACY_ANNUAL_YEAR]: data.annualGoals,
+    ...data.annualGoalsByYear
+  };
+}
+
+export function getLocalMonth(date = new Date()) {
+  return { year: date.getFullYear(), month: date.getMonth() + 1 };
+}
+
+export function getRecentPlanMonths(goalsByYear: Record<number, AnnualGoals>, selectedYear: number, today = new Date()) {
+  const { year, month } = getLocalMonth(today);
+  const currentIndex = year * 12 + month - 1;
+  const yearStart = selectedYear * 12;
+  const recentStart = currentIndex - 1;
+  const recentEnd = currentIndex + 5;
+  const overlapsRecent = yearStart <= recentEnd && yearStart + 11 >= recentStart;
+  const start = overlapsRecent ? recentStart : yearStart - 1;
+  const end = overlapsRecent ? recentEnd : yearStart + 11;
+  const months = Array.from({ length: end - start + 1 }, (_, offset) => {
+    const index = start + offset;
+    const year = Math.floor(index / 12);
+    const month = index % 12 + 1;
+    const goal = parseGoalText(goalsByYear[year]?.[month]);
+    return { year, month, goal, hasGoal: Boolean(goal.title.trim() || goal.description.trim()) };
+  });
+  const first = months.findIndex(item => item.hasGoal);
+  if (first === -1) return [];
+  let last = months.length - 1;
+  while (!months[last].hasGoal) last -= 1;
+  return months.slice(first, last + 1);
+}
 
 // Rounds any date to the Monday of its week
 export function getMonday(d: Date): Date {

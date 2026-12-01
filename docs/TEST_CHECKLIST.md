@@ -40,12 +40,16 @@ or data-contract changes.
 - [ ] Month goal can be edited.
 - [ ] Month goal persists after refresh.
 - [ ] Month goal can be used by monthly plan display.
+- [ ] Switching years isolates same-month goals, including when opening a month from an annual card.
+- [ ] Old month-only goals appear in 2026; exporting and importing keeps goals for all years.
+- [ ] The recent timeline shows December through March across years when those months have content, and remains readable on a narrow screen.
 - [ ] Milestone layout behavior is understood and not mistaken for synced data.
 
 ## Monthly Plan
 
 - [ ] Month key is `month-${year}-${month}`.
 - [ ] Switching months loads the correct month.
+- [ ] Login and refresh default to the device's current month, including on January 1. Manual selection stays active within the session.
 - [ ] Habit can be created, renamed, and deleted.
 - [ ] Empty habit cannot be checked.
 - [ ] Check key is `${habitId}-day-${dayNumber}`.

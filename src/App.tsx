@@ -29,8 +29,8 @@ import {
   ChevronLeft
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { AppPlannerData, AnnualGoals, MonthPlan, PomodoroSession, PomodoroTimerCommand, PomodoroTimerSnapshot, WeeklySchedule } from './types';
-import { getMonday, formatDate, getDefaultHabits } from './utils';
+import { AppPlannerData, MonthPlan, PomodoroSession, PomodoroTimerCommand, PomodoroTimerSnapshot, WeeklySchedule } from './types';
+import { getMonday, formatDate, getDefaultHabits, getAnnualGoalsByYear, getLocalMonth, LEGACY_ANNUAL_YEAR } from './utils';
 
 // Import subcomponents
 import AnnualPlan from './components/AnnualPlan';
@@ -100,6 +100,8 @@ export default function App() {
 
   // App state
   const [plannerData, setPlannerData] = useState<AppPlannerData>(getInitialSeedData);
+  const [annualYear, setAnnualYear] = useState(() => getLocalMonth().year);
+  const [monthlyView, setMonthlyView] = useState(() => getLocalMonth());
   const [activeTab, setActiveTab] = useState<'annual' | 'monthly' | 'weekly' | 'pomodoro' | 'analysis'>('annual');
   const [showNotification, setShowNotification] = useState<string | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
@@ -334,6 +336,9 @@ export default function App() {
         }
 
         localStorage.setItem(AUTH_TOKEN_KEY, resData.token);
+        const today = getLocalMonth();
+        setMonthlyView(today);
+        setAnnualYear(today.year);
         setToken(resData.token);
         setUser(resData.user);
         if (authView === 'register') {
@@ -362,6 +367,9 @@ export default function App() {
     setToken(null);
     setUser(null);
     setPlannerData(getInitialSeedData());
+    const today = getLocalMonth();
+    setMonthlyView(today);
+    setAnnualYear(today.year);
   };
 
   const handleLogout = async () => {
@@ -379,38 +387,31 @@ export default function App() {
     triggerToast('已安全退出登录');
   };
 
-  // 1. Annual Goals updater (Option B: Syncs with monthly core goals directly)
+  const annualGoalsByYear = getAnnualGoalsByYear(plannerData);
+
   const handleUpdateAnnualGoal = (month: number, text: string) => {
-    const updated = {
+    const goals = { ...annualGoalsByYear[annualYear], [month]: text };
+    triggerSave({
       ...plannerData,
-      annualGoals: {
-        ...plannerData.annualGoals,
-        [month]: text
-      }
-    };
-    triggerSave(updated);
+      annualGoals: annualYear === LEGACY_ANNUAL_YEAR ? goals : plannerData.annualGoals,
+      annualGoalsByYear: { ...annualGoalsByYear, [annualYear]: goals }
+    });
   };
 
-  // Jump from Annual selection to Monthly selection
-  const handleNavigateToMonth = (monthNum: number) => {
-    const updated = {
-      ...plannerData,
-      currentMonth: monthNum
-    };
-    triggerSave(updated);
+  const handleNavigateToMonth = (year: number, month: number) => {
+    setMonthlyView({ year, month });
     setActiveTab('monthly');
   };
 
   // 2. Fetch or initialize Month Plan
   const getActiveMonthPlan = (): MonthPlan => {
-    const key = `month-${plannerData.currentYear}-${plannerData.currentMonth}`;
+    const key = `month-${monthlyView.year}-${monthlyView.month}`;
     const plan = plannerData.monthlyPlans[key];
     if (plan) return plan;
 
     // Build standard empty layout
     return {
-      year: plannerData.currentYear,
-      month: plannerData.currentMonth,
+      ...monthlyView,
       habits: getDefaultHabits(),
       checks: {},
       summary: ''
@@ -418,7 +419,7 @@ export default function App() {
   };
 
   const handleUpdateActiveMonthPlan = (updatedPlan: Partial<MonthPlan>) => {
-    const key = `month-${plannerData.currentYear}-${plannerData.currentMonth}`;
+    const key = `month-${monthlyView.year}-${monthlyView.month}`;
     const base = getActiveMonthPlan();
     
     const updated = {
@@ -464,12 +465,7 @@ export default function App() {
 
   // Month navigation changer
   const handleChangeMonth = (year: number, month: number) => {
-    const updated = {
-      ...plannerData,
-      currentYear: year,
-      currentMonth: month
-    };
-    triggerSave(updated);
+    setMonthlyView({ year, month });
   };
 
   // 3. Weekly Schedule Fetch or Initiation
@@ -638,6 +634,8 @@ export default function App() {
   const executeResetAllData = () => {
     const fresh = getInitialSeedData();
     triggerSave(fresh);
+    setAnnualYear(fresh.currentYear);
+    setMonthlyView({ year: fresh.currentYear, month: fresh.currentMonth });
     setActiveTab('weekly');
     triggerToast('所有日程数据已全部恢复至默认模板状态！');
   };
@@ -683,7 +681,7 @@ export default function App() {
   };
 
   const activeMonthPlan = getActiveMonthPlan();
-  const currentMonthGoal = plannerData.annualGoals[plannerData.currentMonth] || '';
+  const currentMonthGoal = annualGoalsByYear[monthlyView.year]?.[monthlyView.month] || '';
   const activeWeeklyPlan = getActiveWeeklyPlan();
 
   // Show beautiful loading screen while verifying session
@@ -1143,25 +1141,34 @@ export default function App() {
       {/* Main Sub-Body Content Grid Panel */}
       <main className={`${APP_SHELL_CLASS} mt-8`} id="app-main-content">
         {activeTab === 'annual' && (
-          <AnnualPlan
-            annualGoals={plannerData.annualGoals}
-            onChangeGoal={handleUpdateAnnualGoal}
-            onNavigateToMonth={handleNavigateToMonth}
-            year={plannerData.currentYear}
-          />
+          <React.Fragment key={annualYear}>
+            <AnnualPlan
+              annualGoalsByYear={annualGoalsByYear}
+              onChangeGoal={handleUpdateAnnualGoal}
+              onNavigateToMonth={handleNavigateToMonth}
+              year={annualYear}
+              onChangeYear={setAnnualYear}
+            />
+          </React.Fragment>
         )}
 
         {activeTab === 'monthly' && (
-          <MonthlyPlan
-            monthPlan={activeMonthPlan}
-            annualGoal={currentMonthGoal}
-            onUpdateHabits={handleUpdateActiveMonthHabits}
-            onToggleCheck={handleToggleMonthCheck}
-            onResetChecks={handleResetMonthChecks}
-            onUpdateSummary={handleUpdateMonthSummary}
-            onChangeMonth={handleChangeMonth}
-            year={plannerData.currentYear}
-          />
+          <React.Fragment key={`${monthlyView.year}-${monthlyView.month}`}>
+            <MonthlyPlan
+              monthPlan={activeMonthPlan}
+              annualGoal={currentMonthGoal}
+              onUpdateHabits={handleUpdateActiveMonthHabits}
+              onToggleCheck={handleToggleMonthCheck}
+              onResetChecks={handleResetMonthChecks}
+              onUpdateSummary={handleUpdateMonthSummary}
+              onChangeMonth={handleChangeMonth}
+              year={monthlyView.year}
+              availableYears={[
+                ...Object.keys(annualGoalsByYear).map(Number),
+                ...Object.values<MonthPlan>(plannerData.monthlyPlans).map(plan => plan.year)
+              ]}
+            />
+          </React.Fragment>
         )}
 
         <div className={activeTab === 'weekly' ? 'block' : 'hidden'} aria-hidden={activeTab !== 'weekly'}>

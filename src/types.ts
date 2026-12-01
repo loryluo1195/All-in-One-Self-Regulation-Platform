@@ -67,7 +67,9 @@ export type PomodoroTimerCommand = 'toggle' | 'reset';
 
 // Global data container saved in localStorage
 export interface AppPlannerData {
+  // Legacy month-only goals belong to 2026.
   annualGoals: AnnualGoals;
+  annualGoalsByYear?: Record<number, AnnualGoals>;
   // Key: `month-${year}-${month}`
   monthlyPlans: Record<string, MonthPlan>;
   // Key: `week-${weekKey}` where weekKey might be e.g. "2026-W10" or "W-2026-03-02" (start Monday date)
@@ -85,7 +87,7 @@ export interface GoalData {
 }
 
 export function parseGoalText(text: string): GoalData {
-  if (!text) {
+  if (typeof text !== 'string' || !text.trim()) {
     return { title: '', description: '' };
   }
   
@@ -95,8 +97,8 @@ export function parseGoalText(text: string): GoalData {
       const parsed = JSON.parse(text);
       if (parsed && typeof parsed === 'object') {
         return {
-          title: parsed.title || '',
-          description: parsed.description || ''
+          title: typeof parsed.title === 'string' ? parsed.title : '',
+          description: typeof parsed.description === 'string' ? parsed.description : ''
         };
       }
     } catch (e) {

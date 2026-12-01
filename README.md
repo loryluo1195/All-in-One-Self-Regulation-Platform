@@ -129,11 +129,11 @@ npm run admin:reset-password -- <用户名> <新密码>
 
 顶层保存对象是 `AppPlannerData`，核心内容包括：
 
-- `annualGoals`：年度目标。
+- `annualGoalsByYear`：按年份和月份保存年度目标。`annualGoals` 保留 2026 年的旧版月目标以兼容旧备份。
 - `monthlyPlans`：月度计划和打卡。
 - `weeklyPlans`：周计划和时间段。
 - `pomodoros`：番茄专注记录。
-- `currentYear`、`currentMonth`、`selectedWeekStartDate`：当前视图状态。
+- `currentYear`、`currentMonth`：保留给旧数据格式；现在登录或刷新时，月打卡按设备本地日期打开。周计划的日期字段为 `selectedWeekStartDate`。
 
 数据保存流程：
 

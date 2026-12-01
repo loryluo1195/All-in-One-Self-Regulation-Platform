@@ -75,6 +75,7 @@ interface MonthlyPlanProps {
   onUpdateSummary: (summary: string) => void;
   onChangeMonth: (year: number, month: number) => void;
   year: number;
+  availableYears: number[];
 }
 
 export default function MonthlyPlan({
@@ -85,7 +86,8 @@ export default function MonthlyPlan({
   onResetChecks,
   onUpdateSummary,
   onChangeMonth,
-  year
+  year,
+  availableYears
 }: MonthlyPlanProps) {
   const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
   const [editNameValue, setEditNameValue] = useState('');
@@ -95,6 +97,10 @@ export default function MonthlyPlan({
   const [showClearConfirm, setShowClearConfirm] = useState(false);
 
   const daysInMonth = getDaysInMonth(year, monthPlan.month);
+  const currentYear = new Date().getFullYear();
+  const yearOptions = [...new Set([currentYear - 1, currentYear, currentYear + 1, year, ...availableYears])]
+    .filter(Number.isInteger)
+    .sort((a, b) => a - b);
 
   // Generate date calculations
   const daysArray = Array.from({ length: daysInMonth }, (_, i) => i + 1);
@@ -191,11 +197,9 @@ export default function MonthlyPlan({
             onChange={(e) => onChangeMonth(Number(e.target.value), monthPlan.month)}
             className="bg-slate-50 border border-slate-100 rounded-xl px-3 py-1.5 text-sm text-slate-700 focus:outline-hidden focus:border-emerald-200 cursor-pointer"
             id="month-year-select"
+            aria-label="月打卡年份"
           >
-            {[-1, 0, 1].map(offset => {
-              const y = new Date().getFullYear() + offset;
-              return <option key={y} value={y}>{y} 年</option>;
-            })}
+            {yearOptions.map(y => <option key={y} value={y}>{y} 年</option>)}
           </select>
 
           <select
@@ -203,6 +207,7 @@ export default function MonthlyPlan({
             onChange={(e) => onChangeMonth(year, Number(e.target.value))}
             className="bg-slate-50 border border-slate-100 rounded-xl px-3 py-1.5 text-sm text-slate-700 focus:outline-hidden focus:border-emerald-200 cursor-pointer font-medium"
             id="month-select"
+            aria-label="月打卡月份"
           >
             {Array.from({ length: 12 }).map((_, i) => (
               <option key={i + 1} value={i + 1}>{i + 1} 月</option>

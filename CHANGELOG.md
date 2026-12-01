@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### 新增
+- 年目标支持用箭头或直接输入切换年份，输入后按回车或离开输入框即可生效。近期时间轴可跨年展示已填写的月计划，旧版无年份目标保留在 2026 年。
 - 新增 V2 暖橙色视觉系统，并复用参考图中的学习场景插图作为登录页主视觉。
 - 新增 Cloudflare Workers 部署配置：Vite 静态资源托管加 Express API Worker。
 - 新增 Vercel 部署入口：Vite 静态站点与 Express `/api/*` Serverless Function。
@@ -27,6 +28,7 @@
 - Supabase 后端访问统一要求 service role key，不再保留 anon key 回退路径。
 
 ### 修复
+- 月打卡在登录或刷新恢复会话时默认打开设备本地当前月，手动切换和指定月份跳转在会话内生效。
 - Vercel SPA 回退规则不再拦截 `/api/*`，确保登录和数据同步请求能进入 Express 函数。
 - Vercel API 使用明确端点函数，避免 catch-all 路由无法匹配多层认证地址。
 - 后端仅在本地 Node 启动命令中监听端口，Vercel 与 Cloudflare 导入时只导出 Express 应用。

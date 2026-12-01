@@ -39,6 +39,7 @@ npm run admin:reset-password -- <用户名> <新密码>
 ## Data And Storage Rules
 
 - `AppPlannerData` in `src/types.ts` is the top-level saved object.
+- Annual goals use `annualGoalsByYear`; month-only `annualGoals` is the 2026 compatibility field.
 - `src/App.tsx` owns top-level planner state and passes update callbacks to components.
 - Local browser backup key: `integration_planner_app_data_v1`.
 - Auth token key: `integration_planner_auth_token_v1`.

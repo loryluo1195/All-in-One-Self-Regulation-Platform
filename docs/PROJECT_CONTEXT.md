@@ -60,6 +60,7 @@ Top-level saved object: `AppPlannerData`.
 ```ts
 {
   annualGoals: Record<number, string>;
+  annualGoalsByYear?: Record<number, Record<number, string>>;
   monthlyPlans: Record<string, MonthPlan>;
   weeklyPlans: Record<string, WeeklySchedule>;
   currentYear: number;
@@ -114,6 +115,10 @@ Supabase backend access should use `SUPABASE_SERVICE_ROLE_KEY`; the migration
 enables RLS and does not create public anon policies.
 
 ## Current Behavior Notes
+
+- 年目标按年和月读取。旧版月序号目标默认归 2026 年，保留旧字段以兼容已有备份。
+- 近期时间轴按设备本地时间查看上个月到未来第五个月，去掉两端无内容的月份。所选年份不在此窗口内时，查看该年及上一年 12 月的已填计划。
+- 年目标与月打卡的浏览年月独立。月打卡每次登录或刷新会话按设备本地日期初始化。
 
 - Annual milestone layout uses a separate localStorage key and is not currently
   part of `AppPlannerData`; it does not sync through Supabase or JSON backup.
