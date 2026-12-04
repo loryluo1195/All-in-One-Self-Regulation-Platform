@@ -70,6 +70,7 @@ or data-contract changes.
 - [ ] Right-side weekly goals add/delete/toggle correctly.
 - [ ] Monthly habit sync handles cross-month weeks.
 - [ ] Layout remains usable on desktop and narrower widths.
+- [ ] Daily focus totals sum completed Pomodoros for the displayed week, including multiple sessions per day and local midnight boundaries. A day without sessions shows zero even when tasks are checked.
 
 ## Pomodoro
 
@@ -81,6 +82,7 @@ or data-contract changes.
 - [ ] Completed session persists after refresh.
 - [ ] Weekly plan tomato entry and pomodoro page stay consistent.
 - [ ] Public build does not expose debug acceleration behavior.
+- [ ] Development and `npm run build:test` retain the three-second acceleration, and completing a test timer adds exactly one record to the weekly daily total.
 
 ## Data Analysis
 

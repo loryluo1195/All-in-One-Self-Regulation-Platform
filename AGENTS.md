@@ -29,11 +29,13 @@ npm install
 npm run dev
 npm run lint
 npm run build
+npm run build:test
 npm run start
 npm run admin:reset-password -- <用户名> <新密码>
 ```
 
 `npm run dev` starts `server.ts` through `tsx`. The default port is `3000`; use `PORT=3001 npm run dev` when `3000` is occupied. The Express server mounts Vite middleware in development and serves `dist/` in production.
+`npm run build:test` builds a test-only frontend into `dist-test/`. Pomodoro acceleration is available in dev and test builds; production uses `npm run build`.
 `npm run admin:reset-password -- <用户名> <新密码>` runs a local CLI admin tool that resets a user's password with the same PBKDF2/SHA512 hashing as the app login flow. It updates Supabase when configured and the local JSON backup when the user exists there.
 
 ## Data And Storage Rules
@@ -47,7 +49,7 @@ npm run admin:reset-password -- <用户名> <新密码>
 - If Supabase is missing or unavailable, backend falls back to local JSON files in `data_db/`.
 - Supabase schema lives in `supabase/migrations/0001_initial_schema.sql`; backend access should use `SUPABASE_SERVICE_ROLE_KEY`.
 - Auth uses signed 7-day sessions that work across serverless instances; password changes invalidate existing sessions.
-- Do not commit `.env*`, `data_db/`, `dist/`, `node_modules/`, or generated backups.
+- Do not commit `.env*`, `data_db/`, `dist/`, `dist-test/`, `node_modules/`, or generated backups.
 
 ## API Contract
 

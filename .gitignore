@@ -1,6 +1,7 @@
 node_modules/
 build/
 dist/
+dist-test/
 coverage/
 data_db/
 .DS_Store

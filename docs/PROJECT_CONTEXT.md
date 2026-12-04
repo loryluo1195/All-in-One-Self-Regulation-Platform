@@ -124,6 +124,7 @@ enables RLS and does not create public anon policies.
   part of `AppPlannerData`; it does not sync through Supabase or JSON backup.
 - Monthly habits start as empty rows. Empty habit names cannot be checked.
 - Weekly plan aligns selected dates to Monday and uses `dayIdx: 0-6`.
+- Weekly daily focus totals sum completed Pomodoro sessions by the device's local completion date, using the same date and duration rules as Data Analysis. Legacy date-only records keep the stored calendar date.
 - Weekly weekday headers include a delete action that clears that day column.
 - Pomodoro should only associate with events from today's column in the selected
   week. Completed sessions are appended to `pomodoros`.
@@ -144,8 +145,7 @@ enables RLS and does not create public anon policies.
   slot assumptions. Weekly source keys are `day-0..day-6` and string slot ids.
 - Delete-habit behavior should clear related `checks`; verify before relying on
   analytics after habit deletion.
-- The visible pomodoro debug acceleration control is not suitable for a public
-  production build.
+- Pomodoro debug acceleration is available only in Vite dev and the explicit `planner-test` build mode (`npm run build:test`). The production build excludes it.
 - `package.json` still uses the default package name/version.
 - Git is initialized on `main`; do not reintroduce docs saying there is no repo.
 - Sessions are memory-only, so server restarts log users out.

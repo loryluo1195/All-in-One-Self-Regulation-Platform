@@ -22,6 +22,7 @@ import {
   Legend
 } from 'recharts';
 import { AppPlannerData, PomodoroSession } from '../types';
+import { formatDate as formatDateString, getPomodoroMinutesByDate, getSessionDateString, getSessionMinutes } from '../utils';
 
 interface DataAnalysisProps {
   plannerData: AppPlannerData;
@@ -59,14 +60,6 @@ export default function DataAnalysis({ plannerData }: DataAnalysisProps) {
 
   const past8Days = getPastNDays(8);
 
-  // Helper: Format Date as YYYY-MM-DD
-  const formatDateString = (date: Date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
   // Helper: Get Monday of a given date (formatted as YYYY-MM-DD)
   const getMondayDateStr = (date: Date) => {
     const d = new Date(date);
@@ -96,26 +89,13 @@ export default function DataAnalysis({ plannerData }: DataAnalysisProps) {
     return Math.max(1, Math.round((endTime - startTime) / 86400000) + 1);
   };
 
-  const getSessionDateString = (session: PomodoroSession) => {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(session.completedAt)) {
-      return session.completedAt;
-    }
-
-    const parsed = new Date(session.completedAt);
-    return Number.isNaN(parsed.getTime()) ? session.completedAt.slice(0, 10) : formatDateString(parsed);
-  };
-
   const getSessionHour = (session: PomodoroSession) => {
     const parsed = new Date(session.completedAt);
     return Number.isNaN(parsed.getTime()) ? 0 : parsed.getHours();
   };
 
-  const getPomodoroMinutesForDate = (date: Date) => {
-    const dateStr = formatDateString(date);
-    return (plannerData.pomodoros || [])
-      .filter(p => getSessionDateString(p) === dateStr)
-      .reduce((sum, p) => sum + (Number(p.durationMinutes) || 0), 0);
-  };
+  const focusMinutesByDate = getPomodoroMinutesByDate(plannerData.pomodoros);
+  const getPomodoroMinutesForDate = (date: Date) => focusMinutesByDate.get(formatDateString(date)) ?? 0;
 
   const getAllScheduleSlots = () => {
     const slots: Array<{
@@ -213,7 +193,7 @@ export default function DataAnalysis({ plannerData }: DataAnalysisProps) {
   const yesterdayPomodoroHourlyData = Array.from({ length: 24 }, (_, hour) => {
     const minutes = (plannerData.pomodoros || [])
       .filter(p => getSessionDateString(p) === formatDateString(yesterday) && getSessionHour(p) === hour)
-      .reduce((sum, p) => sum + (Number(p.durationMinutes) || 0), 0);
+      .reduce((sum, p) => sum + getSessionMinutes(p), 0);
 
     return {
       name: String(hour).padStart(2, '0'),
@@ -358,7 +338,7 @@ export default function DataAnalysis({ plannerData }: DataAnalysisProps) {
       const key = shouldGroupByWeek ? getMondayDateStr(parseDateString(dateStr)) : dateStr;
       return key === bucket.key;
     });
-    const minutes = bucketPomodoros.reduce((sum, p) => sum + (Number(p.durationMinutes) || 0), 0);
+    const minutes = bucketPomodoros.reduce((sum, p) => sum + getSessionMinutes(p), 0);
 
     return {
       name: bucket.name,
@@ -370,7 +350,7 @@ export default function DataAnalysis({ plannerData }: DataAnalysisProps) {
   const rangePomodoroTimeDistribution = Array.from({ length: 24 }, (_, hour) => {
     const minutes = selectedPomodoros
       .filter(p => getSessionHour(p) === hour)
-      .reduce((sum, p) => sum + (Number(p.durationMinutes) || 0), 0);
+      .reduce((sum, p) => sum + getSessionMinutes(p), 0);
 
     return {
       name: `${String(hour).padStart(2, '0')}时`,
@@ -417,10 +397,10 @@ export default function DataAnalysis({ plannerData }: DataAnalysisProps) {
   const weekReport = getWeeklyReportData();
 
   const selectedPomodoroCount = selectedPomodoros.length;
-  const selectedPomodoroMinutes = selectedPomodoros.reduce((sum, p) => sum + (Number(p.durationMinutes) || 0), 0);
+  const selectedPomodoroMinutes = selectedPomodoros.reduce((sum, p) => sum + getSessionMinutes(p), 0);
   const previousPomodoros = (plannerData.pomodoros || []).filter(p => isDateInPreviousRange(getSessionDateString(p)));
   const previousPomodoroCount = previousPomodoros.length;
-  const previousPomodoroMinutes = previousPomodoros.reduce((sum, p) => sum + (Number(p.durationMinutes) || 0), 0);
+  const previousPomodoroMinutes = previousPomodoros.reduce((sum, p) => sum + getSessionMinutes(p), 0);
   const pomodoroCountGrowth = formatGrowth(selectedPomodoroCount, previousPomodoroCount);
   const pomodoroMinutesGrowth = formatGrowth(selectedPomodoroMinutes, previousPomodoroMinutes);
 
@@ -431,11 +411,11 @@ export default function DataAnalysis({ plannerData }: DataAnalysisProps) {
     return dateStr >= weekStartStr && dateStr <= weekEndStr;
   });
   const weekPomodoroCount = weekPomodoros.length;
-  const weekPomodoroMinutes = weekPomodoros.reduce((sum, p) => sum + (Number(p.durationMinutes) || 0), 0);
+  const weekPomodoroMinutes = weekPomodoros.reduce((sum, p) => sum + getSessionMinutes(p), 0);
   const weekDailyFocusHours = parseFloat((weekPomodoroMinutes / 7 / 60).toFixed(1));
   const weekFocusByEvent = weekPomodoros.reduce<Record<string, number>>((acc, p) => {
     const name = p.eventName?.trim() || '未命名事件';
-    acc[name] = (acc[name] || 0) + (Number(p.durationMinutes) || 0);
+    acc[name] = (acc[name] || 0) + getSessionMinutes(p);
     return acc;
   }, {});
   const weekFocusPieData = Object.entries(weekFocusByEvent)

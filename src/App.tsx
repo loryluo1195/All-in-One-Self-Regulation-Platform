@@ -1180,6 +1180,7 @@ export default function App() {
             onSelectDate={handleSelectArbitraryDate}
             onCopyToNextWeek={handleCopyCurrentWeekToNextWeek}
             onStartPomodoroTask={handleStartPomoFromHabit}
+            pomodoros={plannerData.pomodoros}
             pomodoroTimer={pomoTimerSnapshot}
             onPomodoroCommand={handlePomodoroCommand}
             monthPlans={plannerData.monthlyPlans}

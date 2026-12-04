@@ -14,6 +14,9 @@ import {
   Zap
 } from 'lucide-react';
 import { PomodoroSession, PomodoroTimerCommand, PomodoroTimerSnapshot, WeeklySchedule } from '../types';
+import { formatDate, getSessionDateString } from '../utils';
+
+const SHOW_DEBUG_ACCELERATION = import.meta.env.DEV || import.meta.env.MODE === 'planner-test';
 
 interface PomodoroTimerProps {
   weeklySchedule: WeeklySchedule;
@@ -396,11 +399,8 @@ export default function PomodoroTimer({
 
   // Skip feature for testing and demonstration
   const handleDebugSkip = () => {
-    if (!isActive) {
-      setIsActive(true);
-      setIsPaused(false);
-    }
-    // Set time left to 3 seconds for quick finish demo
+    setIsActive(true);
+    setIsPaused(false);
     setTimeLeft(3);
     setTimerEndsAt(Date.now() + 3000);
   };
@@ -416,10 +416,8 @@ export default function PomodoroTimer({
   const radius = 135; // outer radius for ticks positioning
   
   // Calculate today's completed count
-  const todayStr = new Date().toISOString().split('T')[0];
-  const todayPomodoroCount = pomodoros.filter(p => {
-    return p.completedAt.startsWith(todayStr);
-  }).length;
+  const todayStr = formatDate(new Date());
+  const todayPomodoroCount = pomodoros.filter(p => getSessionDateString(p) === todayStr).length;
 
   return (
     <div className="space-y-6 w-full" id="pomodoro-focus-panel">
@@ -678,17 +676,16 @@ export default function PomodoroTimer({
             </button>
           </div>
 
-          {/* Extra Speed Test/Demo Tool for checking the statistics logging immediately */}
-          <div className="pt-2 border-t border-dashed border-slate-100 w-full flex justify-center">
+          {SHOW_DEBUG_ACCELERATION && <div className="pt-2 border-t border-dashed border-slate-100 w-full flex justify-center">
             <button
               onClick={handleDebugSkip}
               className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 hover:bg-indigo-100/80 text-indigo-600 border border-indigo-100/50 rounded-lg text-[10px] font-sans font-bold transition-all cursor-pointer hover:scale-[1.01]"
-              title="加速番茄至5秒，测试数据分析联动！"
+              title="将测试番茄的剩余时间设为 3 秒"
             >
               <Zap className="w-3 h-3 text-indigo-500 fill-indigo-500/20" />
               <span>调试加速：3秒完成此番茄</span>
             </button>
-          </div>
+          </div>}
         </div>
       </div>
 

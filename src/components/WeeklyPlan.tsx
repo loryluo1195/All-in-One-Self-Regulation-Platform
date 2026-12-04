@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Calendar, Plus, Trash2, CheckSquare, Square, Check, X, ArrowLeft, ArrowRight, ClipboardList, Sparkles, GripVertical, Link, Timer, Minus, RotateCcw, Copy } from 'lucide-react';
-import { WeeklySchedule, TimeSlotConfig, WeeklyTask, MonthPlan, HabitItem, PomodoroTimerCommand, PomodoroTimerSnapshot } from '../types';
-import { DEFAULT_TIME_SLOTS, WEEKDAYS_CN, SHORT_WEEKDAYS_CN, addDays, formatDate, formatMonthAndDay, parseDateString } from '../utils';
+import { WeeklySchedule, TimeSlotConfig, WeeklyTask, MonthPlan, HabitItem, PomodoroSession, PomodoroTimerCommand, PomodoroTimerSnapshot } from '../types';
+import { DEFAULT_TIME_SLOTS, WEEKDAYS_CN, SHORT_WEEKDAYS_CN, addDays, formatDate, formatMonthAndDay, getPomodoroMinutesByDate, parseDateString } from '../utils';
 
 interface WeeklyPlanProps {
   weeklySchedule: WeeklySchedule;
@@ -16,6 +16,7 @@ interface WeeklyPlanProps {
   onSelectDate: (dateStr: string) => void;
   onCopyToNextWeek?: () => void;
   onStartPomodoroTask?: (taskName: string) => void;
+  pomodoros?: PomodoroSession[];
   pomodoroTimer: PomodoroTimerSnapshot;
   onPomodoroCommand: (action: PomodoroTimerCommand) => void;
   // Habit sync (Option A)
@@ -47,6 +48,13 @@ const TIMETABLE_GRID_STYLE = {
   gridTemplateColumns: 'minmax(96px, 110px) repeat(7, minmax(0, 1fr))'
 };
 
+function formatFocusTime(totalMinutes: number): string {
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (!hours) return `${minutes} 分钟`;
+  return minutes ? `${hours} 小时 ${minutes} 分钟` : `${hours} 小时`;
+}
+
 export default function WeeklyPlan({
   weeklySchedule,
   onUpdateSchedule,
@@ -55,6 +63,7 @@ export default function WeeklyPlan({
   onSelectDate,
   onCopyToNextWeek,
   onStartPomodoroTask,
+  pomodoros,
   pomodoroTimer,
   onPomodoroCommand,
   monthPlans,
@@ -63,6 +72,7 @@ export default function WeeklyPlan({
   const [newGoalText, setNewGoalText] = useState('');
   const [editingCell, setEditingCell] = useState<{ dayIdx: number; slotId: string } | null>(null);
   const [editCellText, setEditCellText] = useState('');
+  const focusMinutesByDate = useMemo(() => getPomodoroMinutesByDate(pomodoros), [pomodoros]);
 
   // Compile unique list of all user-named habits from monthPlans
   const availableHabits = (() => {
@@ -333,21 +343,6 @@ export default function WeeklyPlan({
       slots: updatedSlots
     });
     setEditingCell(null);
-  };
-
-  // Sum completed study/plan hours for each day
-  const calculateCompletedHours = (dayIdx: number) => {
-    let total = 0;
-    timeSlots.forEach(slot => {
-      const cellKey = `day-${dayIdx}-slot-${slot.id}`;
-      const cell = weeklySchedule.slots[cellKey];
-      if (cell && cell.status === 'completed') {
-        total += slot.hours;
-      }
-    });
-    
-    // Strip trailing zeros neatly, format to max 2 decimal places
-    return parseFloat(total.toFixed(2));
   };
 
   // Add a weekly objective goal
@@ -727,22 +722,18 @@ export default function WeeklyPlan({
               })}
             </div>
 
-            {/* Bottom calculation of hours completed (Image 1 bottom sum) */}
             <div className="grid gap-2 mt-4 border-t border-dashed border-slate-100 pt-3 bg-slate-50/30 p-2.5 rounded-xl" style={TIMETABLE_GRID_STYLE}>
               <div className="text-center flex flex-col justify-center items-center" id="completed-hours-header">
                 <span className="text-[10px] font-sans text-slate-400">每日统计</span>
-                <span className="text-xs font-bold text-slate-600">已达标</span>
+                <span className="text-xs font-bold text-slate-600">番茄专注时长</span>
               </div>
 
-              {weekDays.map((_, idx) => {
-                const completedH = calculateCompletedHours(idx);
-                return (
-                  <div key={idx} className="text-center font-mono" id={`completed-hours-${idx}`}>
-                    <div className="text-[10px] text-slate-400">已达标时长</div>
-                    <div className="text-sm font-bold text-slate-700">{completedH}h</div>
-                  </div>
-                );
-              })}
+              {weekDays.map(({ dateString }, idx) => (
+                <div key={dateString} className="flex min-w-0 items-center justify-center text-center text-xs font-bold text-slate-700 sm:text-sm"
+                  id={`completed-hours-${idx}`}>
+                  {formatFocusTime(focusMinutesByDate.get(dateString) ?? 0)}
+                </div>
+              ))}
             </div>
           </div>
         </div>

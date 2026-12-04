@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AnnualGoals, AppPlannerData, HabitItem, parseGoalText, TimeSlotConfig } from './types';
+import { AnnualGoals, AppPlannerData, HabitItem, parseGoalText, PomodoroSession, TimeSlotConfig } from './types';
 
 export const LEGACY_ANNUAL_YEAR = 2026;
 
@@ -59,6 +59,31 @@ export function formatDate(date: Date): string {
   const mm = String(date.getMonth() + 1).padStart(2, '0');
   const dd = String(date.getDate()).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
+}
+
+// Older exports contain a local calendar date instead of a completion timestamp.
+export function getSessionDateString(session: PomodoroSession): string {
+  const completedAt = session?.completedAt;
+  if (typeof completedAt !== 'string') return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(completedAt)) return completedAt;
+
+  const date = new Date(completedAt);
+  return Number.isNaN(date.getTime()) ? '' : formatDate(date);
+}
+
+export function getSessionMinutes(session: PomodoroSession): number {
+  const minutes = Number(session?.durationMinutes);
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
+}
+
+export function getPomodoroMinutesByDate(sessions: PomodoroSession[] = []): Map<string, number> {
+  const totals = new Map<string, number>();
+  if (!Array.isArray(sessions)) return totals;
+  for (const session of sessions) {
+    const date = getSessionDateString(session);
+    if (date) totals.set(date, (totals.get(date) ?? 0) + getSessionMinutes(session));
+  }
+  return totals;
 }
 
 // Format Date as "M月D日"

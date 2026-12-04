@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "APP_RUNTIME=node tsx server.ts",
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "build:test": "vite build --mode planner-test --outDir dist-test",
     "start": "APP_RUNTIME=node node dist/server.cjs",
     "admin:reset-password": "tsx scripts/reset-password.ts",
     "clean": "rm -rf dist server.js",

@@ -97,6 +97,7 @@ npm run admin:reset-password -- <用户名> <新密码>
 - `npm run dev`：启动本地开发服务，运行 Express + Vite。
 - `npm run lint`：运行 TypeScript 类型检查。
 - `npm run build`：构建前端和服务端生产产物，输出到 `dist/`。
+- `npm run build:test`：构建测试前端到 `dist-test/`。本地开发和此测试构建保留番茄调试加速，正式构建不包含该功能。
 - `npm run start`：运行生产构建产物。
 - `npm run admin:reset-password -- <用户名> <新密码>`：本地管理员重置用户密码。
 
