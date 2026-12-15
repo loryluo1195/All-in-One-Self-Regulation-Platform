@@ -136,6 +136,9 @@ enables RLS and does not create public anon policies.
   it must not maintain an independent countdown or duration setting.
 - Timer logic should use end timestamps rather than interval counts so tab
   switches, throttling, or screen sleep can be corrected on resume.
+- Changing a running or paused Pomodoro preset preserves elapsed focus time and
+  the running/paused state. Presets at or below elapsed time are unavailable.
+  Completion records the final preset once.
 - Data analysis must derive from real saved data; fallback demo-like values can
   mislead users and should be avoided in production behavior.
 

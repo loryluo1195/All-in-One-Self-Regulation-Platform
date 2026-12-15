@@ -77,6 +77,7 @@ or data-contract changes.
 - [ ] Only today's weekly plan events appear.
 - [ ] Yesterday, tomorrow, and other-week events do not appear.
 - [ ] Timer starts, pauses, resumes, and resets.
+- [ ] Changing presets while running or paused keeps elapsed time and updates the weekly widget. A preset at or below elapsed time cannot be selected, and completion saves only the final duration once.
 - [ ] Timer keeps correct remaining time after tab switch.
 - [ ] Timer completion writes exactly one `PomodoroSession`.
 - [ ] Completed session persists after refresh.

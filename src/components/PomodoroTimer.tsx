@@ -182,6 +182,7 @@ export default function PomodoroTimer({
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [timerEndsAt, setTimerEndsAt] = useState<number | null>(null);
   const [presetMinutes, setPresetMinutes] = useState<number>(25);
+  const pausedRemainingMs = useRef(0);
 
   // Sound sound effects
   const [soundType, setSoundType] = useState<'none' | 'white-noise' | 'rain' | 'forest' | 'ticking'>('none');
@@ -269,13 +270,12 @@ export default function PomodoroTimer({
         const remaining = Math.max(0, Math.ceil((timerEndsAt - Date.now()) / 1000));
         setTimeLeft(remaining);
         if (remaining <= 0) {
+          clearInterval(timer);
           handleTimerComplete();
         }
       };
+      timer = setInterval(syncRemaining, 1000);
       syncRemaining();
-      timer = setInterval(() => {
-        syncRemaining();
-      }, 1000);
     }
     return () => {
       if (timer) clearInterval(timer);
@@ -338,12 +338,16 @@ export default function PomodoroTimer({
   };
 
   const pauseTimer = () => {
+    if (timerEndsAt === null) return;
+    pausedRemainingMs.current = Math.max(0, timerEndsAt - Date.now());
+    if (pausedRemainingMs.current === 0) return;
+    setTimeLeft(Math.ceil(pausedRemainingMs.current / 1000));
     setIsPaused(true);
     setTimerEndsAt(null);
   };
 
   const resumeTimer = () => {
-    setTimerEndsAt(Date.now() + timeLeft * 1000);
+    setTimerEndsAt(Date.now() + pausedRemainingMs.current);
     setIsPaused(false);
   };
 
@@ -358,15 +362,22 @@ export default function PomodoroTimer({
   };
 
   const changePreset = (mins: number) => {
-    setPresetMinutes(mins);
-    setDuration(mins * 60);
-    setTimeLeft(mins * 60);
-    setIsActive(false);
-    setIsPaused(false);
-    setTimerEndsAt(null);
-    if (synthRef.current) {
-      synthRef.current.stop();
+    if (mins === presetMinutes) return;
+    const nextDuration = mins * 60;
+    if (isActive) {
+      const now = Date.now();
+      const remainingMs = isPaused ? pausedRemainingMs.current : (timerEndsAt ?? now) - now;
+      const adjustedMs = remainingMs + (nextDuration - duration) * 1000;
+      // Recheck against the deadline in case the screen is between ticks.
+      if (remainingMs <= 0 || adjustedMs <= 0) return;
+      setTimeLeft(Math.ceil(adjustedMs / 1000));
+      if (isPaused) pausedRemainingMs.current = adjustedMs;
+      else setTimerEndsAt(now + adjustedMs);
+    } else {
+      setTimeLeft(nextDuration);
     }
+    setPresetMinutes(mins);
+    setDuration(nextDuration);
     onPresetChange?.(mins);
   };
 
@@ -410,6 +421,7 @@ export default function PomodoroTimer({
     const secs = seconds % 60;
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
+  const elapsedSeconds = isActive ? duration - timeLeft : 0;
 
   // Dial tick rendering helpers
   const totalTicks = 60;
@@ -499,20 +511,25 @@ export default function PomodoroTimer({
         
         {/* Preset selections */}
         <div className="flex gap-1 bg-slate-100 p-1 rounded-2xl mb-8 w-fit z-10 relative">
-          {[15, 25, 35, 45].map(mins => (
-            <button
-              key={mins}
-              onClick={() => changePreset(mins)}
-              disabled={isActive}
-              className={`px-4 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-                presetMinutes === mins
-                  ? 'bg-white text-teal-750 shadow-xs'
-                  : 'text-slate-400 hover:text-slate-600 disabled:opacity-50'
-              }`}
-            >
-              {mins}分钟
-            </button>
-          ))}
+          {[15, 25, 35, 45].map(mins => {
+            const tooShort = isActive && mins * 60 <= elapsedSeconds;
+            return (
+              <button
+                key={mins}
+                onClick={() => changePreset(mins)}
+                aria-pressed={presetMinutes === mins}
+                disabled={tooShort}
+                title={tooShort ? `已专注 ${formatTime(elapsedSeconds)}，请选择更长的时长` : undefined}
+                className={`px-4 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer disabled:cursor-not-allowed ${
+                  presetMinutes === mins
+                    ? 'bg-white text-teal-750 shadow-xs'
+                    : 'text-slate-400 hover:text-slate-600 disabled:opacity-50'
+                }`}
+              >
+                {mins}分钟
+              </button>
+            );
+          })}
         </div>
 
         {/* Circular Dial Wrapper */}
