@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { FocusAlarm } from './focusAlarm';
 import { 
   Target, 
   Layers, 
@@ -99,7 +100,20 @@ export default function App() {
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
   // App state
-  const [plannerData, setPlannerData] = useState<AppPlannerData>(getInitialSeedData);
+  const [plannerData, renderPlanner] = useState<AppPlannerData>(getInitialSeedData);
+  const latestPlanner = useRef(plannerData);
+  const setPlannerData = (data: AppPlannerData) => {
+    latestPlanner.current = data;
+    renderPlanner(data);
+  };
+  const [alarm] = useState(() => new FocusAlarm());
+  // Serialize full saves and manual appends, including a countdown ending mid-request.
+  const writes = useRef(Promise.resolve());
+  const enqueue = (write: () => Promise<void>) => {
+    const result = writes.current.then(write);
+    writes.current = result.catch(() => {});
+    return result;
+  };
   const [annualYear, setAnnualYear] = useState(() => getLocalMonth().year);
   const [monthlyView, setMonthlyView] = useState(() => getLocalMonth());
   const [activeTab, setActiveTab] = useState<'annual' | 'monthly' | 'weekly' | 'pomodoro' | 'analysis'>('annual');
@@ -120,12 +134,14 @@ export default function App() {
   const [pomoTimerCommand, setPomoTimerCommand] = useState<{ id: number; action: PomodoroTimerCommand } | undefined>();
 
   const handleStartPomoFromHabit = (habitName: string) => {
+    alarm.prepare();
     setPomoPresetEvent(habitName);
     setPomoAutoStart(true);
     triggerToast(`🍅 已加载并启动自律习惯“${habitName}”的专属番茄钟！`);
   };
 
   const handlePomodoroCommand = (action: PomodoroTimerCommand) => {
+    if (action !== 'reset') alarm.prepare();
     setPomoTimerCommand(previous => ({
       id: (previous?.id || 0) + 1,
       action
@@ -245,12 +261,21 @@ export default function App() {
   };
 
   // Save planner data to backend
-  const savePlannerDataToServer = async (data: AppPlannerData, activeToken: string) => {
+  const mergeSessions = (records: PomodoroSession[]) => {
+    const current = latestPlanner.current;
+    const sessions = current.pomodoros ?? [];
+    const ids = new Set(sessions.map(s => s?.id));
+    const additions = records.filter(m => !ids.has(m.id));
+    if (additions.length) setPlannerData({ ...current, pomodoros: [...sessions, ...additions] });
+    try { localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(latestPlanner.current)); } catch { /* server saved */ }
+  };
+  const savePlannerDataToServer = async (data: AppPlannerData, activeToken: string, preserve = false) => {
     try {
       setSyncStatus('saving');
       const response = await fetch('/api/planner', {
         method: 'POST',
         headers: {
+          ...(preserve ? { 'X-Preserve-Pomodoros': '1' } : {}),
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${activeToken}`
         },
@@ -259,8 +284,10 @@ export default function App() {
 
       if (response.ok) {
         setSyncStatus('synced');
-        // Keep a local copy in local storage as well for backup
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
+        const { missing } = await response.json();
+        if (localStorage.getItem(AUTH_TOKEN_KEY) === activeToken && latestPlanner.current === data) {
+          mergeSessions(missing ?? []);
+        }
       } else {
         setSyncStatus('error');
       }
@@ -272,10 +299,14 @@ export default function App() {
   };
 
   // Sync state triggers server save
-  const triggerSave = (updatedData: AppPlannerData) => {
+  const triggerSave = (updatedData: AppPlannerData, replace = false) => {
     setPlannerData(updatedData);
     if (token) {
-      savePlannerDataToServer(updatedData, token);
+      enqueue(async () => {
+        if (localStorage.getItem(AUTH_TOKEN_KEY) === token) {
+          await savePlannerDataToServer(updatedData, token, !replace);
+        }
+      });
     } else {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedData));
     }
@@ -608,17 +639,36 @@ export default function App() {
   };
 
   // Add a completed pomodoro session log
-  const handleAddPomodoro = (eventName: string, durationMinutes: number) => {
+  const handleManual = (session: PomodoroSession) => enqueue(async () => {
+    if (!token || localStorage.getItem(AUTH_TOKEN_KEY) !== token) throw new Error('请重新登录');
+    const response = await fetch('/api/planner', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ...session, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+      signal: AbortSignal.timeout(15000)
+    });
+    const result = await response.json();
+    if (localStorage.getItem(AUTH_TOKEN_KEY) !== token) return;
+    if (Array.isArray(result.manual)) {
+      mergeSessions(result.manual);
+    }
+    if (!response.ok || !result.manual?.some((m: PomodoroSession) => m.id === session.id)) {
+      throw new Error(result.error || '未确认保存，请重试');
+    }
+    triggerToast(`已补录 1 个番茄钟（${session.durationMinutes}分钟）`);
+  });
+
+  const handleAddPomodoro = (eventName: string, durationMinutes: number, endedAt: number) => {
     const newSession: PomodoroSession = {
       id: `pomo-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       eventName,
       durationMinutes,
-      completedAt: new Date().toISOString()
+      completedAt: new Date(endedAt).toISOString()
     };
 
-    const updatedPomodoros = [...(plannerData.pomodoros || []), newSession];
+    const updatedPomodoros = [...(latestPlanner.current.pomodoros || []), newSession];
     const updated = {
-      ...plannerData,
+      ...latestPlanner.current,
       pomodoros: updatedPomodoros
     };
 
@@ -633,7 +683,7 @@ export default function App() {
 
   const executeResetAllData = () => {
     const fresh = getInitialSeedData();
-    triggerSave(fresh);
+    triggerSave(fresh, true);
     setAnnualYear(fresh.currentYear);
     setMonthlyView({ year: fresh.currentYear, month: fresh.currentMonth });
     setActiveTab('weekly');
@@ -668,7 +718,7 @@ export default function App() {
         const parsed = JSON.parse(resultStr);
 
         if (parsed.annualGoals && parsed.monthlyPlans && parsed.weeklyPlans) {
-          triggerSave(parsed);
+          triggerSave(parsed, true);
           triggerToast('备份配置已成功还原导入并覆盖本地存储！');
         } else {
           alert('导入文件格式有误，请确认是用本网站导出的备份。');
@@ -1190,8 +1240,9 @@ export default function App() {
 
         <div className={activeTab === 'pomodoro' ? 'block' : 'hidden'} aria-hidden={activeTab !== 'pomodoro'}>
           <PomodoroTimer
-            weeklySchedule={activeWeeklyPlan}
-            selectedWeekStartDate={plannerData.selectedWeekStartDate}
+            weeklyPlans={plannerData.weeklyPlans}
+            alarm={alarm}
+            onManual={handleManual}
             pomodoros={plannerData.pomodoros || []}
             onAddPomodoro={handleAddPomodoro}
             onSwitchTab={setActiveTab}

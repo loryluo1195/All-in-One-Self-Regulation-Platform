@@ -60,6 +60,7 @@ npm run admin:reset-password -- <用户名> <新密码>
 - `POST /api/auth/logout`: optional bearer token.
 - `GET /api/planner`: authenticated planner data.
 - `POST /api/planner`: authenticated full `AppPlannerData` replacement.
+- Normal edits send `X-Preserve-Pomodoros: 1` to merge missing focus records. `PATCH /api/planner` appends one manual session with device timeZone and a daily limit of three. Import/reset remain replacements.
 
 ## Change Discipline
 

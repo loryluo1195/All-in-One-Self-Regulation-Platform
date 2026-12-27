@@ -74,6 +74,13 @@ or data-contract changes.
 
 ## Pomodoro
 
+- [ ] Given a completed 10:00–10:25 session, reject partially overlapping, contained, containing and identical manual intervals across events. Allow 09:35–10:00 and 10:25–10:50. Check both UI and API, unchanged quota on refusal and midnight boundaries.
+
+- [ ] Supplement today's plan while a different event runs. Check all four durations, completion hour, weekly minutes, analytics, legacy records and reload.
+- [ ] Reject yesterday/future, repeated submissions and fourth entry. Try two tabs, a failed save and midnight rollover. Check empty plan and mobile layout.
+- [ ] On Mac test foreground, background, display off and actual sleep/wake separately. Verify scheduled bell with no noise, optional notifications and wake lock release/reacquisition. Pause/reset/change preset must cancel the old alarm.
+- [ ] Wake across midnight: count the original deadline once even if focus, visibility and pageshow fire together. Confirm manual quota is unchanged.
+
 - [ ] Only today's weekly plan events appear.
 - [ ] Yesterday, tomorrow, and other-week events do not appear.
 - [ ] Timer starts, pauses, resumes, and resets.

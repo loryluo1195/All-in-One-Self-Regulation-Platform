@@ -1,4 +1,5 @@
 import express from 'express';
+import { findOverlap, describeConflict } from './src/pomodoroInterval.js';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -669,12 +670,101 @@ app.get('/api/planner', requireAuth, async (req, res) => {
   }
 });
 
+// Use a version check so two tabs cannot spend the last allowance twice.
+// Local reads and writes are synchronous within this single Node process.
+async function updateWithSessions(userId: string, build: (planner: any) => any) {
+  const cloud = shouldUseSupabaseForWrites();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let planner, version;
+    if (cloud) {
+      const result = await (supabase as any).from('planners').select('data,updated_at').eq('user_id', userId).single();
+      if (result.error) throw result.error;
+      planner = result.data.data;
+      version = result.data.updated_at;
+    } else {
+      if (!canUseLocalFallback() || shouldUseSupabaseForReads()) throw new Error('Storage unavailable');
+      planner = await dbGetPlanner(userId);
+    }
+    if (!planner || !Array.isArray(planner.pomodoros ?? [])) throw new Error('Invalid planner');
+    const updated = build(planner);
+    if (!updated) return;
+    if (!cloud) {
+      if (!await dbSavePlanner(userId, updated)) throw new Error('Save failed');
+      return;
+    }
+    const updated_at = new Date(Math.max(Date.now(), Date.parse(version) + 1)).toISOString();
+    const result = await (supabase as any).from('planners').update({ data: updated, updated_at })
+      .eq('user_id', userId).eq('updated_at', version).select('user_id');
+    if (result.error) throw result.error;
+    if (result.data.length) return;
+  }
+  throw new Error('Concurrent edits');
+}
+app.patch('/api/planner', requireAuth, async (req, res) => {
+  const userId = (req as any).userId;
+  const { id, eventName, durationMinutes, completedAt, timeZone } = req.body ?? {};
+  const end = new Date(completedAt);
+  const now = new Date();
+  if (typeof id !== 'string' || !/^manual-[\w-]{1,80}$/.test(id) ||
+      typeof eventName !== 'string' || !eventName.trim() ||
+      ![15, 25, 35, 45].includes(durationMinutes) || typeof completedAt !== 'string' ||
+      !Number.isFinite(end.getTime()) || end > now || typeof timeZone !== 'string') {
+    return res.status(400).json({ error: '请检查事件、时长和完成时间' });
+  }
+  let day: Intl.DateTimeFormat;
+  try {
+    day = new Intl.DateTimeFormat('en-CA', { timeZone });
+  } catch {
+    return res.status(400).json({ error: '无法识别设备时区' });
+  }
+  const today = day.format(now);
+  if (day.format(end) !== today) return res.status(400).json({ error: '只能补录今天的番茄钟' });
+  if (day.format(end.getTime() - durationMinutes * 60000) !== today) {
+    return res.status(400).json({ error: '补录的开始和结束时间都必须在今天' });
+  }
+  try {
+    let manual: any[] = [];
+    let conflict = '';
+    await updateWithSessions(userId, planner => {
+      const sessions = planner.pomodoros ?? [];
+      manual = sessions.filter((s: any) => s?.source === 'manual' &&
+        Number.isFinite(Date.parse(s.completedAt)) && day.format(new Date(s.completedAt)) === today);
+      if (manual.some(s => s.id === id) || manual.length >= 3) return;
+      const overlap = findOverlap(sessions, end.getTime(), durationMinutes);
+      if (overlap) {
+        conflict = describeConflict(overlap, timeZone);
+        return;
+      }
+      const session = { id, eventName, durationMinutes, completedAt: end.toISOString(), source: 'manual' };
+      manual.push(session);
+      return { ...planner, pomodoros: [...sessions, session] };
+    });
+    if (conflict) return res.status(409).json({ error: conflict, manual });
+    if (!manual.some(s => s.id === id)) return res.status(409).json({ error: '今日补录次数已用完', manual });
+    return res.json({ manual });
+  } catch {
+    return res.status(503).json({ error: '补录未确认，请检查网络后重试' });
+  }
+});
+
 // 7. Save Planner Data
 app.post('/api/planner', requireAuth, async (req, res) => {
   try {
     const userId = (req as any).userId;
     const dataToSave = req.body;
 
+    // Normal edits are append-only for focus records. Explicit backup imports,
+    // first saves and resets still use the original replacement contract.
+    if (req.get('X-Preserve-Pomodoros') === '1') {
+      let missing: any[] = [];
+      const incoming = dataToSave.pomodoros ?? [];
+      const ids = new Set(incoming.map((s: any) => s?.id));
+      await updateWithSessions(userId, planner => {
+        missing = (planner.pomodoros ?? []).filter((s: any) => s?.id && !ids.has(s.id));
+        return { ...dataToSave, pomodoros: [...incoming, ...missing] };
+      });
+      return res.json({ success: true, missing });
+    }
     const success = await dbSavePlanner(userId, dataToSave);
     if (success) {
       return res.json({ success: true, message: '数据保存成功' });

@@ -126,8 +126,18 @@ enables RLS and does not create public anon policies.
 - Weekly plan aligns selected dates to Monday and uses `dayIdx: 0-6`.
 - Weekly daily focus totals sum completed Pomodoro sessions by the device's local completion date, using the same date and duration rules as Data Analysis. Legacy date-only records keep the stored calendar date.
 - Weekly weekday headers include a delete action that clears that day column.
-- Pomodoro should only associate with events from today's column in the selected
-  week. Completed sessions are appended to `pomodoros`.
+- Pomodoro uses today's local week and column independently of the weekly page.
+  Countdown records use the planned deadline (ISO); manual records add
+  `source: 'manual'` and a user-selected local completion time converted to ISO.
+  PATCH /api/planner accepts a manual session and IANA timeZone, returns today's
+  manual records and caps them at three per account/local day. Normal POST edits
+  preserve missing sessions by ID with X-Preserve-Pomodoros: 1; reset/import do not.
+  App serializes writes. Supabase updates check updated_at before writing.
+  FocusAlarm schedules a Web Audio bell independently of ambient audio. Screen
+  wake lock requires browser support and visibility. Sleep may delay reminders.
+  Manual sessions must fit within today and avoid all completed intervals
+  [completedAt - durationMinutes, completedAt); date-only legacy rows lack time
+  precision and are not considered occupied intervals.
 - Weekly plan and pomodoro views may stay mounted while hidden so timers do not
   reset during tab switches.
 - On authenticated load, the weekly view aligns to the computer's current week;

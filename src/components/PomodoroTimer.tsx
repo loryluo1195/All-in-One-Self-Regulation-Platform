@@ -14,15 +14,19 @@ import {
   Zap
 } from 'lucide-react';
 import { PomodoroSession, PomodoroTimerCommand, PomodoroTimerSnapshot, WeeklySchedule } from '../types';
-import { formatDate, getSessionDateString } from '../utils';
+import { formatDate, getMonday, getSessionDateString } from '../utils';
+import type { FocusAlarm } from '../focusAlarm';
+import ManualPomodoro from './ManualPomodoro';
+import ReminderSettings from './ReminderSettings';
 
 const SHOW_DEBUG_ACCELERATION = import.meta.env.DEV || import.meta.env.MODE === 'planner-test';
 
 interface PomodoroTimerProps {
-  weeklySchedule: WeeklySchedule;
-  selectedWeekStartDate: string;
+  weeklyPlans: Record<string, WeeklySchedule>;
+  alarm: FocusAlarm;
+  onManual: (session: PomodoroSession) => Promise<void>;
   pomodoros: PomodoroSession[];
-  onAddPomodoro: (eventName: string, durationMinutes: number) => void;
+  onAddPomodoro: (eventName: string, durationMinutes: number, endedAt: number) => void;
   onSwitchTab: (tab: 'annual' | 'monthly' | 'weekly' | 'pomodoro' | 'analysis') => void;
   presetEventName?: string;
   autoStart?: boolean;
@@ -158,8 +162,7 @@ class SoundSynthesizer {
 }
 
 export default function PomodoroTimer({
-  weeklySchedule,
-  selectedWeekStartDate,
+  weeklyPlans, alarm, onManual,
   pomodoros,
   onAddPomodoro,
   onSwitchTab,
@@ -192,13 +195,30 @@ export default function PomodoroTimer({
   const [showHistory, setShowHistory] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
 
-  const todayDayIndex = useMemo(() => {
-    const start = new Date(`${selectedWeekStartDate}T12:00:00`);
-    const today = new Date();
-    today.setHours(12, 0, 0, 0);
-    const diff = Math.floor((today.getTime() - start.getTime()) / (24 * 60 * 60 * 1000));
-    return diff >= 0 && diff <= 6 ? diff : -1;
-  }, [selectedWeekStartDate]);
+  const [todayStr, setTodayStr] = useState(() => formatDate(new Date()));
+  useEffect(() => {
+    let timeout: number;
+    function updateDate() {
+      window.clearTimeout(timeout);
+      const now = new Date();
+      setTodayStr(formatDate(now));
+      const tomorrow = new Date(now);
+      tomorrow.setHours(24, 0, 0, 0);
+      timeout = window.setTimeout(updateDate, tomorrow.getTime() - now.getTime() + 50);
+    }
+    updateDate();
+    document.addEventListener('visibilitychange', updateDate);
+    window.addEventListener('focus', updateDate);
+    return () => {
+      window.clearTimeout(timeout);
+      document.removeEventListener('visibilitychange', updateDate);
+      window.removeEventListener('focus', updateDate);
+      alarm.dispose();
+    };
+  }, [alarm]);
+  const today = new Date(todayStr + 'T12:00:00');
+  const todayDayIndex = (today.getDay() + 6) % 7;
+  const weeklySchedule = weeklyPlans['week-' + formatDate(getMonday(today))];
 
   const todayEvents = useMemo(() => {
     if (todayDayIndex < 0 || !weeklySchedule?.slots) {
@@ -242,6 +262,7 @@ export default function PomodoroTimer({
   }, [presetEventName, autoStart, onClearPreset, requestedPresetMinutes, todayEvents]);
 
   useEffect(() => {
+    if (isActive) return;
     if (todayEvents.length === 0) {
       setSelectedEvent('今日暂无周计划事件');
       return;
@@ -250,7 +271,7 @@ export default function PomodoroTimer({
     if (!todayEvents.includes(selectedEvent)) {
       setSelectedEvent(todayEvents[0]);
     }
-  }, [selectedEvent, todayEvents]);
+  }, [selectedEvent, todayEvents, isActive]);
 
   // Initialize synth
   useEffect(() => {
@@ -262,25 +283,37 @@ export default function PomodoroTimer({
     };
   }, []);
 
-  // Sync Timer countdown
+  const complete = useRef<(deadline: number) => void>(() => {});
   useEffect(() => {
-    let timer: any = null;
-    if (isActive && !isPaused && timerEndsAt) {
-      const syncRemaining = () => {
-        const remaining = Math.max(0, Math.ceil((timerEndsAt - Date.now()) / 1000));
-        setTimeLeft(remaining);
-        if (remaining <= 0) {
-          clearInterval(timer);
-          handleTimerComplete();
-        }
-      };
-      timer = setInterval(syncRemaining, 1000);
-      syncRemaining();
-    }
-    return () => {
-      if (timer) clearInterval(timer);
+    complete.current = handleTimerComplete;
+  });
+  useEffect(() => {
+    if (!isActive || isPaused || timerEndsAt === null) return;
+    let finished = false;
+    alarm.schedule(timerEndsAt);
+    const syncRemaining = () => {
+      if (finished) return;
+      const remaining = Math.max(0, Math.ceil((timerEndsAt - Date.now()) / 1000));
+      setTimeLeft(remaining);
+      if (remaining === 0) {
+        finished = true;
+        complete.current(timerEndsAt);
+      }
     };
-  }, [isActive, isPaused, timerEndsAt]);
+    const timer = window.setInterval(syncRemaining, 1000);
+    document.addEventListener('visibilitychange', syncRemaining);
+    window.addEventListener('pageshow', syncRemaining);
+    window.addEventListener('focus', syncRemaining);
+    syncRemaining();
+    return () => {
+      finished = true;
+      alarm.cancel();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', syncRemaining);
+      window.removeEventListener('pageshow', syncRemaining);
+      window.removeEventListener('focus', syncRemaining);
+    };
+  }, [alarm, isActive, isPaused, timerEndsAt]);
 
   // Sync synthesized sounds when active state or sound type changes
   useEffect(() => {
@@ -298,7 +331,7 @@ export default function PomodoroTimer({
     return todayEvents;
   };
 
-  const handleTimerComplete = () => {
+  const handleTimerComplete = (deadline: number) => {
     setIsActive(false);
     setIsPaused(false);
     setTimerEndsAt(null);
@@ -306,25 +339,9 @@ export default function PomodoroTimer({
       synthRef.current.stop();
     }
 
-    // Notify with sound beep
-    try {
-      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-      const beepCtx = new AudioContextClass();
-      const osc = beepCtx.createOscillator();
-      const gain = beepCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(600, beepCtx.currentTime);
-      gain.gain.setValueAtTime(0.3, beepCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, beepCtx.currentTime + 1);
-      osc.connect(gain);
-      gain.connect(beepCtx.destination);
-      osc.start();
-      osc.stop(beepCtx.currentTime + 1.2);
-    } catch (_) {}
-
-    // Add session to log
     const minutes = Math.round(duration / 60);
-    onAddPomodoro(selectedEvent, minutes);
+    onAddPomodoro(selectedEvent, minutes, deadline);
+    alarm.finish(selectedEvent, minutes);
 
     // Reset clock
     setTimeLeft(duration);
@@ -332,6 +349,7 @@ export default function PomodoroTimer({
 
   const startTimer = () => {
     if (!canStartTimer) return;
+    alarm.prepare();
     setTimerEndsAt(Date.now() + timeLeft * 1000);
     setIsActive(true);
     setIsPaused(false);
@@ -347,6 +365,7 @@ export default function PomodoroTimer({
   };
 
   const resumeTimer = () => {
+    alarm.prepare();
     setTimerEndsAt(Date.now() + pausedRemainingMs.current);
     setIsPaused(false);
   };
@@ -428,7 +447,7 @@ export default function PomodoroTimer({
   const radius = 135; // outer radius for ticks positioning
   
   // Calculate today's completed count
-  const todayStr = formatDate(new Date());
+
   const todayPomodoroCount = pomodoros.filter(p => getSessionDateString(p) === todayStr).length;
 
   return (
@@ -460,28 +479,22 @@ export default function PomodoroTimer({
         </div>
       </div>
 
-      {/* Select focus event with dropdown */}
-      <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-xs relative" id="event-selector-card">
-        <div className="space-y-1">
-          <label className="text-[10px] font-bold text-slate-400 block tracking-wider uppercase">今日专注关联事件</label>
+      <div className="bg-white px-4 py-6 sm:p-8 rounded-3xl border border-slate-100 shadow-xs flex flex-col items-center justify-center relative" id="pomodoro-clock-dial-panel">
+        <div className="w-full max-w-lg mb-5 relative z-20" id="event-selector-card">
+          <span className="text-sm font-bold text-slate-700 block mb-2">本次专注事件</span>
           <button
             onClick={() => setShowEventDropdown(!showEventDropdown)}
             className="w-full flex items-center justify-between py-2.5 px-4 bg-slate-50 hover:bg-slate-100/80 active:bg-slate-100 border border-slate-200/50 rounded-2xl text-left transition-all text-xs text-slate-700 font-bold"
           >
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-teal-500 animate-pulse" />
-              <span>{selectedEvent}</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2.5 h-2.5 shrink-0 rounded-full bg-teal-500 animate-pulse" />
+              <span className="truncate" title={selectedEvent}>{selectedEvent}</span>
             </div>
-            <span className="text-indigo-500 text-[11px] font-sans font-medium hover:underline">{canStartTimer ? '切换事件' : '暂无可选'}</span>
+            <span className="text-indigo-500 shrink-0 text-[11px] font-medium hover:underline">{canStartTimer ? '切换事件' : '暂无可选'}</span>
           </button>
-          <p className="text-[10px] text-slate-400 leading-relaxed">
-            仅读取当前周计划中今天这一列已填写的任务。
-          </p>
-        </div>
-
-        {/* Dropdown Options populated from weekly schedules */}
+          {!canStartTimer && <p className="text-xs text-slate-500 mt-2">请先在周计划中填写今天的任务。</p>}
         {showEventDropdown && (
-          <div className="absolute left-5 right-5 top-[82px] bg-white border border-slate-200/80 rounded-2xl shadow-xl z-40 max-h-56 overflow-y-auto p-2.5 space-y-1 animate-in fade-in slide-in-from-top-1 duration-150">
+          <div className="absolute inset-x-0 top-full bg-white border border-slate-200/80 rounded-2xl shadow-xl z-40 max-h-56 overflow-y-auto p-2.5 space-y-1">
             <div className="text-[10px] font-bold text-slate-400 px-3.5 py-1.5 border-b border-slate-50">今日周计划内备考/打卡事件</div>
             {getWeeklyEventsList().length === 0 ? (
               <div className="px-3.5 py-4 text-xs text-slate-400 text-center">
@@ -504,10 +517,8 @@ export default function PomodoroTimer({
             ))}
           </div>
         )}
-      </div>
+        </div>
 
-      {/* Main Beautiful Clock Panel with Dial Ticks */}
-      <div className="bg-white p-8 xl:p-10 rounded-3xl border border-slate-100 shadow-xs flex flex-col items-center justify-center relative" id="pomodoro-clock-dial-panel">
         
         {/* Preset selections */}
         <div className="flex gap-1 bg-slate-100 p-1 rounded-2xl mb-8 w-fit z-10 relative">
@@ -678,20 +689,19 @@ export default function PomodoroTimer({
             ))}
           </div>
 
-          {/* Today's pomodoro harvest and analysis shortcut */}
-          <div className="bg-slate-900 text-slate-400 px-4 py-3 rounded-2xl border border-slate-800 flex items-center justify-between gap-3 text-xs font-mono w-full">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Award className="w-4 h-4 text-amber-500 fill-amber-500/10 shrink-0" />
-              <span className="truncate">今日累计收获：<b className="text-white text-sm">{todayPomodoroCount}</b> 个番茄</span>
+          <ReminderSettings running={isActive && !isPaused} />
+          <section aria-label="今日专注记录" className="w-full border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
+                <Award className="w-4 h-4 text-amber-600" />今日已完成 {todayPomodoroCount} 个番茄
+              </h3>
+              <button onClick={() => onSwitchTab('analysis')} className="inline-flex items-center gap-1 text-xs text-orange-800 hover:underline">
+                查看专注统计 <ChevronRight className="w-3 h-3" />
+              </button>
             </div>
-            <button
-              onClick={() => onSwitchTab('analysis')}
-              className="inline-flex items-center gap-1 text-teal-400 hover:text-teal-300 font-bold hover:underline cursor-pointer shrink-0"
-            >
-              <span>进入数据统计复盘</span>
-              <ChevronRight className="w-3 h-3" />
-            </button>
-          </div>
+            <ManualPomodoro events={todayEvents} selected={selectedEvent} preset={presetMinutes}
+              sessions={pomodoros} today={todayStr} onSave={onManual} />
+          </section>
 
           {SHOW_DEBUG_ACCELERATION && <div className="pt-2 border-t border-dashed border-slate-100 w-full flex justify-center">
             <button

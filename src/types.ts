@@ -52,6 +52,7 @@ export interface PomodoroSession {
   eventName: string;
   durationMinutes: number;
   completedAt: string; // ISO string or YYYY-MM-DD
+  source?: 'manual'; // absent for countdowns and legacy records
 }
 
 // Runtime-only timer data shared by the Pomodoro page and weekly-plan widget.
